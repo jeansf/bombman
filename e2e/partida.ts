@@ -134,7 +134,7 @@ try {
 
   const all = [ana, ...guests];
   await ana.locator('fieldset', { hasText: 'Vitórias' }).locator('button', { hasText: '1' }).click();
-  await ana.locator('fieldset', { hasText: 'cortina' }).locator('button', { hasText: '1 min' }).click();
+  await ana.locator('fieldset', { hasText: 'Duração' }).locator('button', { hasText: '1 min' }).click();
   await ana.click('text=Começar o show');
   await Promise.all(all.map((p) => p.waitForSelector('.board')));
   await ana.waitForFunction(() => (window as unknown as Win).pavio.view()?.sure.phase === 1, null, { timeout: 15_000 });
@@ -200,7 +200,7 @@ try {
   await ana.waitForFunction(() => document.querySelectorAll('.card.off').length === 1);
   ok('quem sai deixa o computador no lugar');
 
-  // Todos parados: a cortina fecha e alguém vence, ou empata e vem outra rodada.
+  // Todos parados: o tempo acaba e alguém vence, ou empata e vem outra rodada.
   const until = Date.now() + 330_000;
   let snapped = false;
   while (!(await ana.locator('.podium').count())) {
@@ -208,7 +208,7 @@ try {
     const s = await look(ana).catch(() => null);
     if (s && s.tick > 3900 && s.phase === 1 && !snapped) {
       snapped = true;
-      await photo(ana, 'cortina');
+      await photo(ana, 'tempo');
     }
     await ana.waitForTimeout(200);
   }

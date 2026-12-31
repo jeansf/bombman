@@ -19,10 +19,20 @@ export function placed<G extends THREE.BufferGeometry>(geo: G, { at = [0, 0, 0],
   return geo;
 }
 
+/** Acabamento de desenho animado: a borda acende com a própria cor, e as cores ficam mais cheias. */
+export function toon<M extends THREE.MeshStandardMaterial>(m: M): M {
+  m.onBeforeCompile = (s) => (s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+    float edge = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.6);
+    outgoingLight += (diffuseColor.rgb * .75 + vec3(.05, .08, .12)) * edge;
+    outgoingLight = max(vec3(0.), mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, 1.16));
+    #include <opaque_fragment>`));
+  m.customProgramCacheKey = () => 'toon';
+  return m;
+}
 export const MATERIAL = {
-  paint: () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0 }),
-  gloss: () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.02 }),
-  metal: () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.88 }),
+  paint: () => toon(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 })),
+  gloss: () => toon(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.02 })),
+  metal: () => toon(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.6 })),
   glow: () => new THREE.MeshBasicMaterial({ vertexColors: true }),
 };
 export type Finish = keyof typeof MATERIAL;
@@ -79,6 +89,15 @@ function front(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   return geo;
 }
 
+/** Sombra de contato: a cor escurece um pouco perto do chão. */
+function ground(geo: THREE.BufferGeometry) {
+  const [p, c] = [geo.getAttribute('position'), geo.getAttribute('color')];
+  for (let i = 0; i < p.count; i++) {
+    const k = 0.62 + 0.38 * THREE.MathUtils.smoothstep(p.getY(i), -0.05, 0.5);
+    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * (k + 1) * 0.5);
+  }
+}
+
 /** Muitas cópias do mesmo modelo num desenho só. A sombra vem de uma caixa simples do mesmo tamanho. */
 export class Crowd {
   readonly root = new THREE.Group();
@@ -90,24 +109,29 @@ export class Crowd {
   private p = new THREE.Vector3();
   private s = new THREE.Vector3();
 
-  constructor(model: Model, max: number) {
+  /** `round`: cada peça faz a própria sombra, para o que não é caixa. */
+  constructor(model: Model, max: number, round = false) {
     const size = new THREE.Box3();
     this.meshes = model.build().map(([f, geo]) => {
       geo.computeBoundingBox();
       size.union(geo.boundingBox!);
-      const mesh = new THREE.InstancedMesh(front(geo), MATERIAL[f](), max);
+      if (f !== 'glow') ground(geo);
+      const mesh = new THREE.InstancedMesh(round ? geo : front(geo), MATERIAL[f](), max);
+      mesh.castShadow = round && f !== 'glow';
       mesh.receiveShadow = f !== 'glow';
       mesh.frustumCulled = false;
       mesh.count = 0;
       return mesh;
     });
+    this.root.add(...this.meshes);
+    if (round) return;
     const [d, at] = [size.getSize(new THREE.Vector3()), size.getCenter(new THREE.Vector3())];
     const cast = new THREE.InstancedMesh(new THREE.BoxGeometry(d.x * 0.95, d.y * 0.97, d.z * 0.95).translate(at.x, at.y, at.z), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), max);
     cast.castShadow = true;
     cast.frustumCulled = false;
     cast.count = 0;
     this.meshes.push(cast);
-    this.root.add(...this.meshes);
+    this.root.add(cast);
   }
   begin() {
     this.n = 0;

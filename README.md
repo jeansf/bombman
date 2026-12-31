@@ -42,7 +42,7 @@ No `e2e`, `CHROME=caminho` escolhe o navegador, `REAL=1` usa o serviço público
 - **Seis palcos**, cada um com sua função: Anfiteatro, Passarela (esteiras), Pista de dança (portais), Rinque (gelo), Alçapão (chão que abre) e Turnê sem fim (bordas ligadas).
 - **Treze itens**: os de sempre (mais bombas, alcance, velocidade, chute) e outros, como globo de luz, furadeira, purpurina, troca-troca, paparazzi, café e o mico contagioso.
 - **Plateia**: quem sai da rodada volta pela borda e atira tomates.
-- **Cortina**: quando o tempo acaba, os refletores caem da borda para o centro.
+- **Fim do tempo**: quando o tempo acaba, os refletores caem da borda para o centro.
 
 ## Como funciona
 
@@ -57,7 +57,8 @@ No `e2e`, `CHROME=caminho` escolhe o navegador, `REAL=1` usa o serviço público
 | Movimento na tela: posição entre os passos, passada, esquinas | `src/motion.ts` |
 | Palco em 3D: câmera, luz, partida | `src/three/world.ts` |
 | Astros em 3D | `src/three/cast.ts` |
-| Blocos, caixas, chão e cortina de cada palco | `src/three/props.ts` |
+| Blocos, caixas, chão e cores de cada palco | `src/three/props.ts` |
+| O mundo em volta: árvores, doces, neve, praia, balões e plateia | `src/three/scenery.ts` |
 | Fogo, faíscas, fumaça e cacos | `src/three/effects.ts` |
 | Rosto e roupa dos astros, e o desenho leve | `src/stars.ts` |
 | Palco no modo leve | `src/render.ts` |

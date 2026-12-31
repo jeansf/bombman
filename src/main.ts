@@ -1,5 +1,5 @@
 import '@fontsource-variable/fredoka';
-import '@fontsource/shrikhand';
+import '@fontsource/lilita-one';
 import './style.css';
 import { COLORS, ITEMS, LEVELS, MAPS, STARS } from './data.ts';
 import { EV, KEY, loadEngine, type Event, type GameView } from './engine.ts';
@@ -253,7 +253,7 @@ function lobby() {
       choice('Palco', r.options.map, [[-1, 'Sorteado'], ...MAPS.map((m, i) => [i, m.name] as [number, string])], (map) => set({ map })),
       r.options.map >= 0 && h('p', {}, MAPS[r.options.map].does),
       choice('Vitórias para levar o festival', r.options.goal, [[1, '1'], [2, '2'], [3, '3'], [5, '5']], (goal) => set({ goal })),
-      choice('A cortina fecha em', r.options.time, [[60, '1 min'], [120, '2 min'], [180, '3 min']], (time) => set({ time })),
+      choice('Duração da rodada', r.options.time, [[60, '1 min'], [120, '2 min'], [180, '3 min']], (time) => set({ time })),
       choice('Quem sai atira tomates', r.options.audience, [[true, 'Sim'], [false, 'Não']], (audience) => set({ audience }))),
     h('footer', {}, host
       ? h('button', { type: 'button', class: 'big', disabled: r.seats.length < 2, onclick: () => (wake(), send({ t: 'start' })) }, r.seats.length < 2 ? 'Falta alguém no palco' : 'Começar o show')
@@ -301,7 +301,7 @@ class Hud {
   names(r: RoomMsg) {
     this.cards = r.seats.map((s, i) => {
       const bar = h('i');
-      const score = h('span', { class: 'score', 'aria-label': `${s.score} vitórias` }, '★'.repeat(s.score) + '☆'.repeat(Math.max(0, r.options.goal - s.score)));
+      const score = h('span', { class: 'score', 'aria-label': `${s.score} vitórias` }, ...Array.from({ length: Math.max(r.options.goal, s.score) }, (_, k) => h('i', { class: k < s.score ? 'won' : '' }, '★')));
       const name = h('b', {}, s.name);
       const root = h('div', { class: `card${i === r.me ? ' me' : ''}${s.online ? '' : ' off'}`, style: `--c:${COLORS[i]}` },
         starEl(s.star, 'head'), h('div', {}, name, score, h('div', { class: 'bar' }, bar)));
@@ -315,7 +315,7 @@ class Hud {
 
   update(g: GameView, sure: GameView, me: number) {
     const left = Math.max(0, Math.ceil((g.limit - g.tick) / 60));
-    const clockText = g.limit === 0 ? '' : left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Cortina!';
+    const clockText = g.limit === 0 ? '' : left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Corre!';
     if (this.time.textContent !== clockText) this.time.textContent = clockText;
     this.time.classList.toggle('hot', left <= 15);
     this.cards.forEach((c, i) => {

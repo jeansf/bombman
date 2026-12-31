@@ -8,7 +8,8 @@ import { callout, headline, poster } from '../render.ts';
 import { INK } from '../stars.ts';
 import { castLights, Star3D, type Act } from './cast.ts';
 import { Effects, Glows, X, Z } from './effects.ts';
-import { ball, canvasTexture, Crowd, MATERIAL, Model, planks, ring, rounded, tube, type V3 } from './kit.ts';
+import { ball, canvasTexture, Crowd, dice, MATERIAL, Model, ring, rounded, toon, tube, type V3 } from './kit.ts';
+import { Scenery } from './scenery.ts';
 import { bombModel, cardModel, chevrons, iceTexture, lampBlock, mirrorBall, SETS, swirl, type Set3D } from './props.ts';
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -28,45 +29,6 @@ const pull = (o: Spring, goal: number, k: number, damp: number, dt: number) => {
 };
 const TURN = [0, Math.PI, Math.PI / 2, 0, -Math.PI / 2];
 
-/** Cortina de veludo: pregas, laço e franja dourada. De x = 0 (fora) a 1 (dentro), de y = 0 a -1. */
-function drape(cloth: string, trim: string): THREE.BufferGeometry {
-  const [nx, ny] = [90, 60];
-  const g = new THREE.PlaneGeometry(1, 1, nx, ny).translate(0.5, -0.5, 0);
-  const p = g.getAttribute('position');
-  const col = new Float32Array(p.count * 3);
-  const [a, b] = [new THREE.Color(cloth), new THREE.Color(trim)];
-  for (let i = 0; i < p.count; i++) {
-    const [x, y] = [p.getX(i), -p.getY(i)];
-    // Estreita no laço e abre de novo embaixo.
-    const knot = Math.exp(-(((y - 0.6) / 0.13) ** 2));
-    const width = 1 - 0.45 * THREE.MathUtils.smoothstep(y, 0.05, 0.6) - 0.24 * knot + 0.18 * THREE.MathUtils.smoothstep(y, 0.66, 1);
-    p.setX(i, x * width + Math.sin(y * 9) * 0.008);
-    p.setZ(i, Math.sin(x * Math.PI * 2 * 7 + y * 1.4) * 0.045 * (1 - 0.35 * knot) + x * 0.05);
-    const gold = y > 0.955 || Math.abs(y - 0.6 - x * 0.02) < 0.012;
-    (gold ? b : a).toArray(col, i * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
-/** Sanefa: a faixa de cima, em ondas. */
-function valance(cloth: string, trim: string): THREE.BufferGeometry {
-  const g = new THREE.PlaneGeometry(1, 1, 240, 16).translate(0, -0.5, 0);
-  const p = g.getAttribute('position');
-  const col = new Float32Array(p.count * 3);
-  const [a, b] = [new THREE.Color(cloth), new THREE.Color(trim)];
-  for (let i = 0; i < p.count; i++) {
-    const [x, y] = [p.getX(i), -p.getY(i)];
-    const wave = Math.abs(Math.sin((x + 0.5) * Math.PI * 6));
-    p.setY(i, -y * (0.55 + 0.45 * wave));
-    p.setZ(i, Math.sin(x * 260 * 0.7) * 0.012);
-    (y > 0.86 ? b : a).toArray(col, i * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
 interface Bomb3D { root: THREE.Group; plain: THREE.Object3D; disco: THREE.Object3D; remote: THREE.Object3D; pierce: THREE.Object3D; gift: THREE.Object3D; fuse: THREE.Object3D; star: THREE.Mesh; led: THREE.MeshBasicMaterial; body: THREE.MeshStandardMaterial | null }
 
 export class World {
@@ -78,8 +40,8 @@ export class World {
   private sky = new THREE.HemisphereLight('#fff', '#5a3a4a', 0.9);
   private board = new THREE.Group();
   private hall = new THREE.Group();
-  private drapes = new THREE.Group();
-  private beams: THREE.Mesh[] = [];
+  private scenery: Scenery | null = null;
+  private rim: THREE.Group | null = null;
   private stageFloor: THREE.Mesh;
   private map = -2;
   private set: Set3D = SETS[4];
@@ -118,6 +80,7 @@ export class World {
   private shake = 0;
   private flash = 0;
   private then = 0;
+  private lit = 0;
   private pops: { x: number; z: number; text: string; color: string; at: number }[] = [];
 
   private lineup: Star3D[] = [];
@@ -143,7 +106,7 @@ export class World {
     this.canvas.className = 'world';
     this.gl = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.toneMapping = THREE.NeutralToneMapping;
-    this.gl.toneMappingExposure = 1.05;
+    this.gl.toneMappingExposure = 1.08;
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = THREE.PCFShadowMap;
     this.scene.environment = new THREE.PMREMGenerator(this.gl).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -155,21 +118,21 @@ export class World {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.025;
     this.sun.shadow.radius = 3;
+    // Sombra alinhada ao tabuleiro: cabe a plateia sem gastar resolução.
+    this.sun.shadow.camera.up.set(0, 0, -1);
     const back = new THREE.DirectionalLight('#8fc8ff', 0.7);
     back.position.set(6, 6, -12);
     this.scene.add(this.sun, this.sun.target, this.sky, back, this.cam, this.board, this.hall);
-    this.cam.add(this.drapes);
 
     this.stageFloor = new THREE.Mesh(new THREE.PlaneGeometry(90, 70).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.5 }));
     this.stageFloor.receiveShadow = true;
     this.scene.add(this.stageFloor);
 
     this.board.add(this.fallen.root, ...this.cards.map((c) => c.root), this.effects.root, this.glows.mesh, this.rings.mesh);
-    this.frame();
     const bulbSpots: V3[] = [];
     for (let i = 0; i <= 18; i++) bulbSpots.push([-9 + i, 0.2, -6.95], [-9 + i, 0.2, 6.95]);
     for (let i = 1; i < 14; i++) bulbSpots.push([-8.95, 0.2, -7 + i], [8.95, 0.2, -7 + i]);
-    this.bulbs = new THREE.InstancedMesh(ball(0.075, 10), new THREE.MeshBasicMaterial(), bulbSpots.length);
+    this.bulbs = new THREE.InstancedMesh(ball(0.1, 10), new THREE.MeshBasicMaterial(), bulbSpots.length);
     bulbSpots.forEach((p, i) => this.bulbs.setMatrixAt(i, this.m.makeTranslation(...p)));
     this.board.add(this.bulbs);
 
@@ -210,32 +173,17 @@ export class World {
       this.board.add(s);
     }
 
-    this.riser = new THREE.Mesh(rounded(8, 1.5, 2, 0.12, 3), new THREE.MeshStandardMaterial({ color: '#7a2a2f', roughness: 0.6 }));
+    this.riser = new THREE.Mesh(rounded(8, 1.5, 2, 0.25, 4), toon(new THREE.MeshStandardMaterial({ color: '#8a5cff', roughness: 0.4 })));
     this.riser.receiveShadow = this.riser.castShadow = true;
     this.hall.add(this.riser);
+    const deck = new Model().add('gloss', '#ffffff', tube(1, 0.3, 64), { at: [0, -0.15, 0], size: [8.2, 1, 3.1] }).add('gloss', '#ff4f8b', tube(1, 0.34, 64), { at: [0, -0.34, 0], size: [8.5, 1, 3.4] }).add('paint', '#ffd65a', tube(1, 0.02, 64), { at: [0, 0.002, 0], size: [7.9, 1, 2.85] });
+    this.hall.add(deck.group());
     for (let i = 0; i < 10; i++) {
       const s = new Star3D(i);
       s.root.scale.setScalar(SIZE);
       this.lineup.push(s);
       this.hall.add(s.root);
     }
-    const beam = canvasTexture(256, 256, (c) => {
-      const img = c.createImageData(256, 256);
-      for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-        const w = 0.1 + (y / 255) * 0.9;
-        const d = Math.abs(x / 127.5 - 1) / w;
-        const v = d < 1 ? (1 - d) ** 1.4 * (1 - y / 255) ** 1.3 : 0;
-        img.data.set([255, 255, 255, v * 255], (y * 256 + x) * 4);
-      }
-      c.putImageData(img, 0, 0);
-    });
-    for (let i = 0; i < 4; i++) {
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), new THREE.MeshBasicMaterial({ map: beam, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, opacity: 0.2 }));
-      b.renderOrder = 7;
-      this.beams.push(b);
-      this.cam.add(b);
-    }
-    this.dress(SETS[4]);
     this.portraits = new Portraits();
     this.canvas.addEventListener('webglcontextlost', () => this.give());
     this.show('back');
@@ -255,45 +203,75 @@ export class World {
     this.portraits.close();
   }
 
-  /** Moldura do tablado: metal escuro com cantoneiras de latão, como um case de turnê. */
-  private frame() {
-    const m = new Model().add('paint', '#231c2c', rounded(18.4, 0.5, 14.4, 0.1), { at: [0, -0.262, 0] });
+  /** Moldura gordinha do tablado, com bolas nos cantos. */
+  private frame([edge, corner]: [string, string]) {
+    const m = new Model().add('paint', corner, rounded(18.7, 0.62, 14.7, 0.28, 3), { at: [0, -0.33, 0] });
     for (const s of [-1, 1]) {
-      m.add('metal', '#6d6a7c', rounded(18.3, 0.26, 0.42, 0.06), { at: [0, 0.03, s * 6.95] });
-      m.add('metal', '#6d6a7c', rounded(0.42, 0.26, 14.3, 0.06), { at: [s * 8.95, 0.03, 0] });
-      for (const z of [-1, 1]) {
-        m.add('metal', '#efb93f', rounded(1.1, 0.34, 0.5, 0.07), { at: [s * 8.65, 0.04, z * 6.98] }).add('metal', '#efb93f', rounded(0.5, 0.34, 1.1, 0.07), { at: [s * 8.98, 0.04, z * 6.65] });
-        m.add('metal', '#8a5f14', ball(0.06, 10), { at: [s * 8.4, 0.22, z * 7] }).add('metal', '#8a5f14', ball(0.06, 10), { at: [s * 9, 0.22, z * 6.4] });
-      }
+      m.add('gloss', edge, rounded(18.5, 0.34, 0.5, 0.16, 4), { at: [0, 0.05, s * 6.97] }).add('gloss', edge, rounded(0.5, 0.34, 14.4, 0.16, 4), { at: [s * 8.97, 0.05, 0] });
+      for (const z of [-1, 1]) m.add('gloss', corner, ball(0.52, 24), { at: [s * 8.97, 0.14, z * 6.97], size: [1, 0.72, 1] }).add('gloss', '#ffffff', ball(0.1, 10), { at: [s * 8.97 - 0.14, 0.46, z * 6.97 + 0.05], size: [1.3, 0.5, 1] });
     }
-    this.board.add(m.group());
+    this.rim?.removeFromParent();
+    this.rim?.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    this.rim = m.group();
+    this.board.add(this.rim);
   }
 
-  /** Veste o teatro com as cores do palco. */
-  private dress(set: Set3D) {
+  /** Veste o mundo com as cores do palco: céu, chão, luz e o que há em volta. */
+  private dress(set: Set3D, hall = false) {
     this.set = set;
-    this.scene.background = new THREE.Color(set.sky);
-    this.scene.fog = new THREE.Fog(set.sky, 40, 95);
+    const [top, low] = set.sky;
+    (this.scene.background as THREE.Texture | null)?.dispose?.();
+    this.scene.background = canvasTexture(1024, 1024, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 720);
+      g.addColorStop(0, top);
+      g.addColorStop(1, low);
+      c.fillStyle = g;
+      c.fillRect(0, 0, 1024, 1024);
+      // Raios de sol abrindo do meio.
+      c.translate(512, 640);
+      for (let i = 0; i < 14; i++) {
+        const ray = c.createRadialGradient(0, 0, 0, 0, 0, 1000);
+        ray.addColorStop(0, 'rgba(255,255,255,.34)');
+        ray.addColorStop(1, 'rgba(255,255,255,0)');
+        c.fillStyle = ray;
+        c.rotate((Math.PI * 2) / 14);
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(1000, -112);
+        c.lineTo(1000, 112);
+        c.fill();
+      }
+    });
+    this.scene.fog = new THREE.Fog(low, 40, 95);
     this.sun.color.set(set.light);
-    this.sky.color.set(set.light);
+    this.sky.color.set('#d8f0ff');
+    this.sky.groundColor.set(set.land[0]);
     const old = this.stageFloor.material as THREE.MeshStandardMaterial;
     old.map?.dispose();
-    old.map = canvasTexture(1024, 1024, (c) => planks(c, 1024, 1024, set.stage, 64, 5));
+    // Manchas grandes e macias, que emendam nas bordas.
+    old.map = canvasTexture(1024, 1024, (c) => {
+      const rnd = dice(31);
+      c.fillStyle = set.land[0];
+      c.fillRect(0, 0, 1024, 1024);
+      c.fillStyle = set.land[1];
+      for (let i = 0; i < 26; i++) {
+        const [x, y, r] = [rnd() * 1024, rnd() * 1024, 40 + rnd() * 90];
+        for (const dx of [-1024, 0, 1024]) for (const dy of [-1024, 0, 1024]) {
+          c.beginPath();
+          c.ellipse(x + dx, y + dy, r * 1.5, r * 0.8, 0, 0, 7);
+          c.ellipse(x + dx + r, y + dy + r * 0.3, r * 0.9, r * 0.55, 0, 0, 7);
+          c.fill();
+        }
+      }
+    });
     old.map.wrapS = old.map.wrapT = THREE.RepeatWrapping;
-    old.map.repeat.set(9, 7);
+    old.map.repeat.set(7, 5.5);
     old.needsUpdate = true;
-    for (const c of [...this.drapes.children]) {
-      (c as THREE.Mesh).geometry.dispose();
-      c.removeFromParent();
-    }
-    const velvet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide, depthTest: false, fog: false });
-    const side = drape(...set.curtain);
-    for (let i = 0; i < 2; i++) this.drapes.add(new THREE.Mesh(side, velvet));
-    this.drapes.add(new THREE.Mesh(valance(...set.curtain), velvet));
-    // O laço da frente cobre o fundo; a ordem é fixa porque a cortina é sempre a primeira coisa.
-    this.drapes.children.forEach((c, i) => (c.renderOrder = 8 + i));
-    velvet.depthTest = true;
-    this.beams.forEach((b) => (b.material as THREE.MeshBasicMaterial).color.set(set.light));
+    this.scenery?.dispose();
+    this.scenery = new Scenery(set.place, hall);
+    this.scenery.root.position.y = hall ? -0.45 : -0.62;
+    this.scene.add(this.scenery.root);
+    if (!hall) this.frame(set.rim);
     this.look = '';
   }
 
@@ -301,29 +279,28 @@ export class World {
     this.mode = mode;
     this.board.visible = mode === 'game';
     this.hall.visible = mode === 'home';
-    this.scene.environmentIntensity = mode === 'game' ? 0.34 : 0.5;
-    this.sky.intensity = mode === 'game' ? 0.6 : 0.9;
+    this.scene.environmentIntensity = 0.42;
+    this.sky.intensity = mode === 'game' ? 1.15 : 1.35;
+    this.sun.intensity = mode === 'game' ? 2.5 : 2.3;
     this.look = '';
     if (mode !== 'game') {
-      this.stageFloor.position.y = 0;
-      (this.stageFloor.material as THREE.MeshStandardMaterial).color.set('#fff');
-      if (this.map !== 0) {
+      this.stageFloor.position.y = -0.45;
+      if (this.map !== -1) {
         this.map = -1;
-        this.dress(SETS[0]);
+        this.dress(SETS[0], true);
       }
       this.sun.position.set(-5, 14, 12);
       this.sun.target.position.set(0, 0, 0);
-      this.shadowBox(8);
+      this.shadowBox(13, 11);
     } else {
-      this.stageFloor.position.y = -0.5;
-      (this.stageFloor.material as THREE.MeshStandardMaterial).color.set('#8d7f8c');
+      this.stageFloor.position.y = -0.62;
       this.sun.position.set(-7, 16, 5);
-      this.shadowBox(11);
+      this.shadowBox(16.5, 11);
     }
   }
-  private shadowBox(r: number) {
+  private shadowBox(w: number, h: number) {
     const s = this.sun.shadow.camera;
-    [s.left, s.right, s.top, s.bottom, s.near, s.far] = [-r, r, r, -r, 1, 40];
+    [s.left, s.right, s.top, s.bottom, s.near, s.far] = [-w, w, h, -h, 1, 50];
     s.updateProjectionMatrix();
   }
 
@@ -367,40 +344,9 @@ export class World {
     this.cam.setViewOffset(vw, vh, px - rect.x - rect.w / 2, py - rect.y - rect.h / 2, vw, vh);
     this.cam.updateProjectionMatrix();
     this.effects.scale((this.gl.domElement.height / 2) * this.cam.projectionMatrix.elements[5]);
-    const half = ((b.x1 - b.x0) / 4) * vw;
-    const middle = rect.x + rect.w / 2;
     const fog = this.scene.fog as THREE.Fog;
-    [fog.near, fog.far] = [hi * 1.25, hi * 2.8];
+    [fog.near, fog.far] = this.mode === 'game' ? [hi * 1.5, hi * 3.4] : [hi + 14, hi + 62];
     this.settle = performance.now() + 1500;
-    this.hang(rect, hi, Math.max(0, Math.min(middle, vw - middle) - half));
-  }
-
-  /** Pendura as cortinas nas beiradas da tela, na frente do cenário. */
-  private hang(rect: Rect, far: number, side: number) {
-    const [vw, vh] = [innerWidth, innerHeight];
-    const depth = far * 0.62;
-    const spot = (x: number, y: number) => {
-      const v = new THREE.Vector3((x / vw) * 2 - 1, 1 - (y / vh) * 2, 0.5).applyMatrix4(this.cam.projectionMatrixInverse);
-      return v.multiplyScalar(-depth / v.z);
-    };
-    const [tl, br] = [spot(0, 0), spot(vw, vh)];
-    const unit = (br.x - tl.x) / vw;
-    const room = this.mode === 'game' ? Math.min(side * 0.95, vw * 0.17) : Math.min(vw * 0.13, 200, this.mode === 'home' ? Math.max(rect.x, 60) : 999);
-    const [left, right, top] = this.drapes.children;
-    const wide = Math.max(0, room) * 1.25;
-    for (const [mesh, s] of [[left, 1], [right, -1]] as const) {
-      mesh.visible = room > 46;
-      mesh.position.set(s > 0 ? tl.x - wide * unit * 0.06 : br.x + wide * unit * 0.06, tl.y + unit * 10, -depth);
-      mesh.scale.set(s * wide * unit, vh * unit * (this.mode === 'game' ? 0.94 : 0.9), wide * unit * 1.4);
-    }
-    top.position.set((tl.x + br.x) / 2, tl.y + unit * 4, -depth - wide * unit * 0.12);
-    top.scale.set(vw * unit * 1.1, unit * (this.mode === 'game' ? Math.max(30, Math.min(vh * 0.1, rect.y * 0.9)) : vh * 0.12), vw * unit * 0.5);
-    this.beams.forEach((b, i) => {
-      const x = vw * [0.12, 0.88, 0.32, 0.68][i];
-      b.position.copy(spot(x, -vh * 0.04)).multiplyScalar(0.98);
-      b.rotation.z = [0.42, -0.42, 0.14, -0.14][i];
-      b.scale.set(vw * unit * 0.42, vh * unit * 1.25, 1);
-    });
   }
 
   // ---- entrada e salas ----
@@ -431,7 +377,8 @@ export class World {
   }
 
   private render(time: number) {
-    if (!this.calm) this.beams.forEach((b, i) => ((b.material as THREE.MeshBasicMaterial).opacity = (this.mode === 'game' ? 0.1 : 0.2) + Math.sin(time * 0.7 + i * 1.9) * 0.03));
+    this.scenery?.update(this.calm ? 0 : time, Math.min(0.05, Math.max(0, time - this.lit)));
+    this.lit = time;
     this.gl.render(this.scene, this.cam);
   }
 
@@ -469,7 +416,15 @@ export class World {
       return o;
     };
     const PX = 88;
-    const floor = own(new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: canvasTexture(W * PX, H * PX, (c) => set.floor(c, PX)), roughness: set.gloss })));
+    const floor = own(new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: canvasTexture(W * PX, H * PX, (c) => {
+      set.floor(c, PX);
+      // Penumbra em volta dos blocos fixos: assenta tudo no chão.
+      c.save();
+      c.filter = `blur(${PX * 0.13}px)`;
+      c.fillStyle = 'rgba(40,20,90,.42)';
+      for (let i = 0; i < CELLS; i++) if (g.tiles[i] === 1) c.fillRect(((i % W) - 0.05) * PX, (Math.floor(i / W) - 0.05) * PX, PX * 1.1, PX * 1.14);
+      c.restore();
+    }), roughness: set.gloss })));
     floor.receiveShadow = true;
     const flat = (cells: number[], map: THREE.Texture, rough: number, y: number, turn: (c: number) => number) => {
       const mesh = own(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughness: rough }), Math.max(1, cells.length)));
@@ -491,9 +446,9 @@ export class World {
     if (ice.length) flat(ice, iceTexture(), 0.08, 0.01, (c) => ((c * 7) % 4) * (Math.PI / 2));
     this.tiles = null;
     if (g.map === 2) {
-      const mat = new THREE.MeshStandardMaterial({ roughness: 0.16, metalness: 0.1 });
+      const mat = new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0 });
       // O ladrilho brilha com a própria cor.
-      mat.onBeforeCompile = (s) => (s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * .5;'));
+      mat.onBeforeCompile = (s) => (s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * .35;'));
       const tiles = cells.filter((c) => g.tiles[c] !== 1);
       this.tiles = own(new THREE.InstancedMesh(rounded(0.93, 0.05, 0.93, 0.02, 1), mat, tiles.length));
       tiles.forEach((c, i) => this.tiles!.setMatrixAt(i, this.m.makeTranslation(X(c), 0.005, Z(c))));
@@ -514,15 +469,15 @@ export class World {
       }) }));
       hole.position.y = 0.012;
       const rim = new Model();
-      for (const s of [-1, 1]) rim.add('metal', '#8f3a33', rounded(0.96, 0.07, 0.06, 0.02), { at: [0, 0.02, s * 0.455] }).add('metal', '#8f3a33', rounded(0.06, 0.07, 0.96, 0.02), { at: [s * 0.455, 0.02, 0] });
+      for (const s of [-1, 1]) rim.add('metal', '#ffd23a', rounded(0.96, 0.07, 0.06, 0.02), { at: [0, 0.02, s * 0.455] }).add('metal', '#ffd23a', rounded(0.06, 0.07, 0.96, 0.02), { at: [s * 0.455, 0.02, 0] });
       root.add(hole, rim.group(false));
       const lid = MATERIAL.gloss();
       lid.roughness = 0.42;
       const doors = [-1, 1].map((s) => {
         const hinge = new THREE.Group();
         hinge.position.set(s * 0.43, 0.035, 0);
-        const d = new Model().add('gloss', '#c22a34', rounded(0.42, 0.05, 0.85, 0.02), { at: [-s * 0.215, 0, 0] })
-          .add('gloss', '#8e1822', rounded(0.27, 0.02, 0.66, 0.02), { at: [-s * 0.215, 0.022, 0] })
+        const d = new Model().add('gloss', '#ff4a5f', rounded(0.42, 0.05, 0.85, 0.02), { at: [-s * 0.215, 0, 0] })
+          .add('gloss', '#d92a48', rounded(0.27, 0.02, 0.66, 0.02), { at: [-s * 0.215, 0.022, 0] })
           .add('metal', '#ffd058', ring(0.055, 0.014, Math.PI * 2, 18), { at: [-s * 0.34, 0.045, 0], turn: [Math.PI / 2, 0, 0] });
         const parts = d.group();
         (parts.children[0] as THREE.Mesh).material = lid;
@@ -563,11 +518,13 @@ export class World {
       if (who && kind === EV.item) who.squash.s += 3;
       if (kind === EV.boom) {
         this.effects.boom(x, z, c);
+        this.scenery?.cheer(0.22);
         this.shake = Math.min(0.2, this.shake + 0.08);
       } else if (kind === EV.item) {
         this.effects.spray(x, 0.6, z, 16, [new THREE.Color('#ffe08a'), new THREE.Color('#fff')], 2, 0.1, 2);
         if (c === 11) this.flash = 1;
       } else if (kind === EV.out) {
+        this.scenery?.cheer(0.7);
         this.effects.confetti(x, 0.8, z, 34, [COLORS[b], '#ffffff', '#ffcf3a']);
         this.effects.spray(x, 0.7, z, 24, tint, 3.4, 0.16);
         this.shake = 0.26;
@@ -578,7 +535,8 @@ export class World {
         this.drops.set(a, now);
         this.shake = Math.max(this.shake, 0.06);
       } else if (kind === EV.splat) this.effects.confetti(x, 0.9, z, 16, ['#e5382a', '#ff7a4d', '#58cf4a']);
-      else if (kind === EV.end && g.players[b]) for (let k = 0; k < 7; k++) this.effects.confetti((Math.random() - 0.5) * 15, 3, (Math.random() - 0.5) * 10, 26, COLORS);
+      if (kind === EV.end) this.scenery?.cheer(1);
+      if (kind === EV.end && g.players[b]) for (let k = 0; k < 7; k++) this.effects.confetti((Math.random() - 0.5) * 15, 3, (Math.random() - 0.5) * 10, 26, COLORS);
     }
   }
 
@@ -622,13 +580,13 @@ export class World {
 
     // Lâmpadas da moldura correndo; na prorrogação, vermelhas e com pressa.
     const rush = g.limit > 0 && g.tick >= g.limit;
-    for (let i = 0; i < this.bulbs.count; i++) this.bulbs.setColorAt(i, this.dirt.set(rush ? '#ff4a3a' : '#ffd98a').multiplyScalar((i + Math.floor(t * (rush ? 8 : 3))) % 3 ? 0.4 : 1.25));
+    for (let i = 0; i < this.bulbs.count; i++) this.bulbs.setColorAt(i, this.dirt.set(rush ? '#ff2a3a' : ['#ffe14a', '#ff5fa8', '#33d6ff'][i % 3]).multiplyScalar((i + Math.floor(t * (rush ? 8 : 3))) % 3 ? 0.75 : 1.3));
     this.bulbs.instanceColor!.needsUpdate = true;
 
     this.shake *= Math.exp(-9 * dt);
     const home = this.cam.position.clone();
     if (!this.calm) this.cam.position.add(new THREE.Vector3((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake, 0));
-    this.gl.toneMappingExposure = 1.05 + this.flash * (this.calm ? 0.4 : 3);
+    this.gl.toneMappingExposure = 1.08 + this.flash * (this.calm ? 0.4 : 3);
     this.flash = Math.max(0, this.flash - dt * 2.2);
     this.render(t);
     this.cam.position.copy(home);
@@ -672,7 +630,7 @@ export class World {
       const beat = Math.floor(t * 2);
       (this.tiles.userData.cells as number[]).forEach((c, i) => {
         const hue = ((c * 47 + beat * 73) % 360) / 360;
-        this.tiles!.setColorAt(i, this.dirt.setHSL(hue, 0.72, 0.3 + 0.07 * Math.sin(t * 4 + c)));
+        this.tiles!.setColorAt(i, this.dirt.setHSL(hue, 0.9, 0.42 + 0.07 * Math.sin(t * 4 + c)));
       });
       this.tiles.instanceColor!.needsUpdate = true;
     }

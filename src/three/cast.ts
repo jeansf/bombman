@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { glances, paintFace, paintTorso, paletteOf, type Mood } from '../stars.ts';
-import { ball, canvasTexture, lathe, Model, placed, ring, rounded, tube, type V3 } from './kit.ts';
+import { ball, canvasTexture, lathe, Model, placed, ring, rounded, toon, tube, type V3 } from './kit.ts';
 
 /**
  * Os astros em 3D, como bonecos de vinil. As medidas são as mesmas do desenho plano: pés em y = 0, cabeça por
@@ -120,7 +120,7 @@ function hair(m: Model, star: number) {
       const dark = '#241c22';
       m.add('paint', dark, shell(hairline(0.8, 2.15, 2.5), (a, t) => 0.05 + 0.04 * t + wave(a, 14, 0.012) * t, 1.06));
       m.add('paint', dark, ball(1, 32), { at: [0, 66, -15], size: [35, 37, 18] });
-      for (const s of [-1, 1]) m.add('paint', dark, lock([[s * 4, 110, 18], [s * 25, 98, 22], [s * 34, 74, 14], [s * 31, 46, 14]], 8.5, 0.55));
+      for (const s of [-1, 1]) m.add('paint', dark, lock([[s * 5, 103, 20], [s * 24, 98, 22], [s * 34, 74, 14], [s * 31, 46, 14]], 8.5, 0.55));
       break;
     }
     case 6: {
@@ -301,7 +301,7 @@ export class Star3D {
     face.renderOrder = 1;
     this.head.add(face);
 
-    const cloth = new THREE.MeshStandardMaterial({ map: torsoTexture(star), roughness: star === 1 ? 0.25 : 0.62, metalness: star === 1 ? 0.45 : 0 });
+    const cloth = toon(new THREE.MeshStandardMaterial({ map: torsoTexture(star), roughness: star === 1 ? 0.25 : 0.55, metalness: star === 1 ? 0.3 : 0 }));
     const torso = new THREE.Mesh(torsoGeometry(star), cloth);
     torso.castShadow = torso.receiveShadow = true;
     this.body.add(torso, this.head);

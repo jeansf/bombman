@@ -15,6 +15,8 @@ export type Mood = 'normal' | 'blink' | 'dizzy' | 'win' | 'burnt' | 'left' | 'ri
 type C = CanvasRenderingContext2D;
 export const INK = '#1c1230';
 
+/** No boneco em 3D o volume já desenha a forma: o traço afina. */
+let thin = 1;
 const paths = new Map<string, Path2D>();
 function path(d: string) {
   let p = paths.get(d);
@@ -29,7 +31,7 @@ function put(c: C, d: string, fill: string | null, line = 3.4, color = INK) {
     c.fill(p);
   }
   if (line) {
-    c.lineWidth = line;
+    c.lineWidth = line * thin;
     c.strokeStyle = color;
     c.stroke(p);
   }
@@ -354,6 +356,7 @@ const ART: Art[] = [
 
 export const lookOf = (dir: number): Look => (dir === 1 ? 'back' : dir === 3 || dir === 0 ? 'front' : 'side');
 
+const EYES = ['#7a4a2a', '#5a3a24', '#3f8fd0', '#2fb58a', '#3f8fe0', '#6a4a30', '#3aa0c0', '#6a3f22', '#3f8fd0', '#7a3f1f'];
 function eye(c: C, x: number, y: number, art: Art, look: Look, pose: Pose) {
   const { size, lid, lash, glance } = { size: 5.6, ...art.eyes };
   const side = pose.mood === 'left' || pose.mood === 'right' ? size * (pose.mood === 'left' ? -0.42 : 0.42) : glance ? Math.max(-1, Math.min(1, Math.sin(pose.time * 2.2) * 2.4)) * size * 0.4 : look === 'side' ? 1.8 : 0;
@@ -367,11 +370,20 @@ function eye(c: C, x: number, y: number, art: Art, look: Look, pose: Pose) {
   // Pisca de vez em quando.
   if (pose.mood === 'blink' || (pose.mood !== 'win' && (pose.time * 0.37 + art.legs.charCodeAt(2) * 0.13) % 1 < 0.035)) return put(c, `M${x - size} ${y}q${size} 4 ${size * 2} 0`, null, 2.6);
   if (pose.mood === 'win') return put(c, `M${x - size} ${y + 2}q${size} -9 ${size * 2} 0`, null, 3.2);
-  put(c, oval(x, y, size, size * 1.2), '#fff', 2.2);
-  dot(c, x + side, y + 1, size * (size > 8 ? 0.36 : 0.56), INK);
-  dot(c, x + side + 1.1, y - 1.4, size * 0.2, '#fff');
-  if (lid) put(c, `M${x - size - 0.6} ${y - 0.5}a${size + 0.6} ${size * 1.25} 0 0 1 ${size * 2 + 1.2} 0Z`, lid, 2);
-  if (lash) put(c, `M${x - size} ${y - 3}l-3.5 -3.5m${size * 2 + 3.5} 3.5l3.5 -3.5`, null, 2);
+  const [w, h] = [size * 1.28, size * 1.62];
+  put(c, oval(x, y, w, h), '#fff', 1.8);
+  // Íris grande, colorida e com dois brilhos: é o que dá vida ao olhar.
+  const iris = size > 8 ? size * 0.62 : size * 0.98;
+  c.save();
+  c.clip(path(oval(x, y, w, h)));
+  put(c, oval(x + side * 1.2, y + 1.2, iris, iris * 1.18), EYES[ART.indexOf(art)], 1.6);
+  put(c, oval(x + side * 1.2, y + 1.6, iris * 0.58, iris * 0.72), INK, 0);
+  put(c, oval(x + side * 1.2 + iris * 0.36, y - iris * 0.42, iris * 0.34), '#fff', 0);
+  put(c, oval(x + side * 1.2 - iris * 0.34, y + iris * 0.62, iris * 0.18), 'rgba(255,255,255,.85)', 0);
+  c.restore();
+  put(c, `M${x - w} ${y - h * 0.42}q${w} ${-h * 0.86} ${w * 2} 0`, null, 2.6);
+  if (lid) put(c, `M${x - w - 0.6} ${y - h * 0.34}a${w + 0.6} ${h * 0.72} 0 0 1 ${w * 2 + 1.2} 0Z`, lid, 1.8);
+  if (lash) put(c, `M${x - w} ${y - 4}l-3.2 -3.4m${w * 2 + 3.2} 3.4l3.2 -3.4`, null, 2);
 }
 
 /** Objeto de cena: o meio pedestal do Fredão, o sanduíche do Quianu, o presente da Ópera. */
@@ -516,6 +528,13 @@ export const glances = (star: number) => ART[star].eyes?.glance === true;
 /** O rosto de frente, sem a cabeça. */
 export function paintFace(c: C, star: number, mood: Mood) {
   c.lineJoin = c.lineCap = 'round';
+  if (mood !== 'burnt') for (const s of [-22, 22]) {
+    const blush = c.createRadialGradient(s, -64, 0, s, -64, 8);
+    blush.addColorStop(0, 'rgba(255,90,110,.5)');
+    blush.addColorStop(1, 'rgba(255,90,110,0)');
+    c.fillStyle = blush;
+    c.fillRect(s - 9, -73, 18, 18);
+  }
   if (mood === 'burnt') {
     for (const x of [-14, 14]) {
       dot(c, x, -78, 8, '#fff');
@@ -526,12 +545,16 @@ export function paintFace(c: C, star: number, mood: Mood) {
   // Um instante em que ninguém pisca sozinho.
   const pose: Pose = { dir: 3, step: null, time: 0, mood };
   while (mood !== 'blink' && (pose.time * 0.37 + ART[star].legs.charCodeAt(2) * 0.13) % 1 < 0.05) pose.time += 0.3;
+  thin = 0.7;
   for (const x of [-14, 14]) eye(c, x, -78, ART[star], 'front', pose);
   ART[star].face(c, 'front');
+  thin = 1;
 }
 
 /** A roupa, de frente ou de costas. */
 export function paintTorso(c: C, star: number, look: 'front' | 'back') {
   c.lineJoin = c.lineCap = 'round';
+  thin = 0.6;
   ART[star].torso(c, look, 1.3);
+  thin = 1;
 }

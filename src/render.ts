@@ -58,127 +58,129 @@ const card = (c: C, bad: boolean) => {
   c.stroke();
 };
 
+/** Listra do chão em dois tons e brilho no canto, como o piso do 3D. */
+const tile = (shine: number) => (c: C) => {
+  c.fillStyle = `rgba(255,255,255,${shine})`;
+  c.beginPath();
+  c.roundRect(5, 4, 54, 53, 12);
+  c.fill();
+};
+const speaker = (c: C, top: string, front: string, ring: string, cone: string, grille: string) => {
+  block(c, top, front, 12);
+  disc(c, 32, 12, 17, ring, 2.6);
+  disc(c, 32, 12, 11, grille);
+  disc(c, 32, 12, 5.5, cone);
+  c.fillStyle = grille;
+  for (const y of [45, 50, 55]) c.fillRect(16, y - 1, 32, 2.6);
+};
+
 const THEMES: Theme[] = [
-  // Anfiteatro: tábuas de palco, caixas de som, cases de turnê.
+  // Anfiteatro: festival no gramado, caixas de som roxas e caixotes laranja.
   {
-    floor: ['#d99a5b', '#d29152'],
-    ground: (c) => { c.fillStyle = 'rgba(90,45,20,.22)'; for (const y of [15, 31, 47, 63]) c.fillRect(0, y, T, 1.6); },
-    wall: (c) => {
-      block(c, '#4a4560', '#2c2840');
-      disc(c, 32, 12, 17, '#1c1830', 3);
-      disc(c, 32, 12, 9, '#6d6788', 2.5);
-      disc(c, 32, 12, 3.5, '#1c1830');
-      for (const x of [14, 26, 38, 50]) disc(c, x, 53, 2.6, '#ffcf3a');
+    floor: ['#a6e85c', '#8fdc4a'],
+    ground: (c, x, y) => {
+      tile(0.14)(c);
+      c.strokeStyle = 'rgba(60,150,40,.4)'; c.lineWidth = 2.4; c.lineCap = 'round';
+      const [a, b] = [14 + ((x * 7 + y * 13) % 5) * 8, 24 + ((x * 11 + y * 5) % 4) * 9];
+      c.beginPath(); c.moveTo(a, b); c.lineTo(a - 3, b - 8); c.moveTo(a + 3, b); c.lineTo(a + 6, b - 7); c.stroke();
     },
+    wall: (c) => speaker(c, '#9a70ff', '#6a3fe0', '#ffd23a', '#ff5fa8', '#3f2397'),
     crate: (c) => {
-      block(c, '#e5563f', '#a93325', 5);
-      c.fillStyle = '#ffd9a0';
-      c.fillRect(8, 11, 48, 5);
-      c.fillRect(29, -9, 6, 44);
-      box(c, 24, 44, 16, 9, 2, '#d9dde8', 2);
-      for (const [x, y] of [[5, -11], [51, -11], [5, 29], [51, 29]]) box(c, x, y, 8, 8, 2, '#d9dde8', 2);
+      block(c, '#ffb04e', '#ee7d1c', 8);
+      box(c, 9, -7, 46, 36, 4, '#ffc878', 0);
+      c.strokeStyle = '#ff9430'; c.lineWidth = 7; c.lineCap = 'butt';
+      c.beginPath(); c.moveTo(11, 27); c.lineTo(53, -5); c.stroke();
+      for (const [x, y] of [[9, -8], [55, -8], [9, 30], [55, 30]]) disc(c, x, y, 2.4, '#fff3d0');
+      c.fillStyle = '#ffb04e'; c.fillRect(6, 46, 52, 5);
     },
   },
-  // Passarela: tapete rosa, colunas com lâmpadas, caixas de chapéu.
+  // Passarela: bolos com cobertura e presentes.
   {
-    floor: ['#f39ab8', '#ee8dae'],
+    floor: ['#fff0c9', '#ffdfe9'],
+    ground: (c, x, y) => {
+      tile(0.4)(c);
+      const k = ['#ff9bc8', '#8fe3ff', '#ffe27a', '#c9a4ff'];
+      for (let i = 0; i < 4; i++) disc(c, 10 + ((x * 17 + y * 29 + i * 23) % 44), 10 + ((x * 31 + y * 11 + i * 37) % 44), 2, k[(x + y + i) % 4]);
+    },
     wall: (c) => {
-      block(c, '#fff3dc', '#e7c79a', 10);
-      box(c, 11, -5, 42, 34, 7, '#9fdcec', 2.5);
-      c.fillStyle = 'rgba(255,255,255,.7)';
-      c.beginPath(); c.moveTo(17, 22); c.lineTo(33, 0); c.lineTo(41, 0); c.lineTo(25, 22); c.fill();
-      for (const x of [12, 25, 39, 52]) disc(c, x, 53, 3.4, '#ffcf3a', 1.8);
+      block(c, '#ff8cc2', '#ffc987', 14);
+      c.fillStyle = '#ff8cc2';
+      c.beginPath(); c.moveTo(3, 32); c.lineTo(61, 32); c.lineTo(61, 42); c.quadraticCurveTo(54, 54, 48, 42); c.quadraticCurveTo(38, 58, 30, 43); c.quadraticCurveTo(22, 52, 16, 43); c.quadraticCurveTo(9, 50, 3, 42); c.fill();
+      ['#ffe14a', '#ffffff', '#33d6ff', '#8bf06a', '#a46bff', '#ffe14a', '#ffffff', '#33d6ff'].forEach((k, i) => {
+        c.save(); c.translate(13 + ((i * 17) % 40), -4 + ((i * 11) % 29)); c.rotate(i * 1.3);
+        c.fillStyle = k; c.beginPath(); c.roundRect(-4.5, -1.8, 9, 3.6, 1.8); c.fill(); c.restore();
+      });
     },
     crate: (c) => {
-      box(c, 5, 4, 54, 56, 12, '#12797a');
-      c.save();
-      c.beginPath(); c.roundRect(5, 4, 54, 56, 12); c.clip();
-      c.fillStyle = '#1b9c98';
-      for (const x of [8, 26, 44]) c.fillRect(x, 0, 9, 64);
-      c.restore();
-      box(c, 2, -14, 60, 34, 14, '#19b3a9');
-      c.fillStyle = '#ffcf3a';
-      c.fillRect(28, -12, 8, 30);
-      disc(c, 23, 3, 7, '#ffcf3a', 2.4); disc(c, 41, 3, 7, '#ffcf3a', 2.4); disc(c, 32, 3, 5, '#e5382a', 2.4);
+      block(c, '#35e2d8', '#14b8b4', 9);
+      c.fillStyle = '#ffe14a';
+      c.fillRect(27, -13, 10, 73); c.fillRect(3, 6, 58, 10);
+      disc(c, 23, 7, 8, '#ff5fa8', 2.4); disc(c, 41, 7, 8, '#ff5fa8', 2.4); disc(c, 32, 9, 5, '#ff3b8b', 2.4);
     },
   },
-  // Pista de dança: ladrilho que acende, cubos espelhados, engradados de vinil.
+  // Pista de dança: ladrilho que acende, cubos coloridos, engradados de vinil.
   {
-    floor: ['#2d2456', '#2d2456'],
+    floor: ['#33218c', '#33218c'],
     wall: (c) => {
-      block(c, '#8fb2e8', '#4c64a8', 4);
-      for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) {
-        c.fillStyle = ['#d8e8ff', '#a9c6f3', '#ffc2e6', '#bff2ea', '#7f9fdc'][(x * 3 + y * 5) % 5];
-        c.fillRect(6 + x * 13.4, -10 + y * 14, 11.4, 12);
-      }
-      c.fillStyle = '#35478a';
-      for (let x = 0; x < 4; x++) c.fillRect(6 + x * 13.4, 42, 11.4, 15);
+      block(c, '#5b6bff', '#3f4ff0', 10);
+      const tint = ['#7af0ff', '#8f9bff', '#ff8ae0', '#b7fff0', '#7d95ff', '#ffe78a'];
+      for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) box(c, 8 + x * 16.6, -9 + y * 14, 14.6, 12, 3, tint[(x * 3 + y * 5) % 6], 0);
+      for (let x = 0; x < 3; x++) box(c, 8 + x * 16.6, 42, 14.6, 14, 3, tint[(x * 5 + 1) % 6], 0);
     },
     crate: (c) => {
-      block(c, '#c98a4b', '#8f5a2a', 4);
-      box(c, 7, -10, 50, 38, 3, '#3a2214', 2.4);
-      ['#e5382a', '#ffcf3a', '#19b3a9', '#ff8ad0', '#fff3dc', '#23b5f5'].forEach((k, i) => box(c, 10 + i * 7.4, -7 + (i % 2) * 3, 6, 32, 1, k, 1.6));
-      box(c, 22, 44, 20, 7, 3.5, '#3a2214', 0);
+      block(c, '#ffb04a', '#ff9a30', 8);
+      box(c, 7, -10, 50, 38, 5, '#a3501c', 0);
+      ['#ff3f6e', '#ffe14a', '#23e0c8', '#ff8ae0', '#ffffff', '#33b8ff'].forEach((k, i) => box(c, 9 + i * 7.9, -8 + (i % 2) * 3, 7, 32, 2, k, 0));
+      box(c, 20, 44, 24, 7, 3.5, '#a3501c', 0);
     },
   },
   // Rinque: gelo riscado, blocos de neve, caixas térmicas.
   {
-    floor: ['#cfe3ea', '#c5dce5'],
+    floor: ['#b4e4f7', '#9fd8f2'],
+    ground: tile(0.24),
     wall: (c) => {
-      block(c, '#ffffff', '#74b6d8', 12);
+      block(c, '#ffffff', '#4fc3ff', 14);
       c.fillStyle = '#fff';
-      c.beginPath(); c.moveTo(3, 34); c.lineTo(61, 34); c.lineTo(61, 42); c.quadraticCurveTo(54, 54, 48, 42); c.quadraticCurveTo(38, 58, 30, 43); c.quadraticCurveTo(22, 52, 16, 43); c.quadraticCurveTo(9, 50, 3, 42); c.fill();
-      c.strokeStyle = '#b9dcec'; c.lineWidth = 3.4; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(3, 32); c.lineTo(61, 32); c.lineTo(61, 42); c.quadraticCurveTo(54, 54, 48, 42); c.quadraticCurveTo(38, 58, 30, 43); c.quadraticCurveTo(22, 52, 16, 43); c.quadraticCurveTo(9, 50, 3, 42); c.fill();
+      c.strokeStyle = '#cbeaf8'; c.lineWidth = 3.4; c.lineCap = 'round';
       c.beginPath(); c.moveTo(16, 6); c.quadraticCurveTo(30, -4, 46, 4); c.stroke();
     },
     crate: (c) => {
-      block(c, '#ff7a3d', '#b8431a', 6);
-      box(c, 7, -9, 50, 36, 6, '#ff9a5c', 2.4);
-      c.strokeStyle = '#fff'; c.lineWidth = 7; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(19, 9); c.lineTo(45, 9); c.stroke();
-      c.fillStyle = '#fff'; c.fillRect(3, 45, 58, 6);
+      block(c, '#ff6a4c', '#ffffff', 10);
+      box(c, 9, -7, 46, 33, 8, '#ff8a5c', 0);
+      c.strokeStyle = '#2f6bff'; c.lineWidth = 6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(16, 18); c.quadraticCurveTo(32, -10, 48, 18); c.stroke();
+      box(c, 26, 36, 12, 11, 3, '#ffd23a', 2);
     },
   },
-  // Alçapão: teatro à moda antiga, colunas e baús.
+  // Alçapão: parque de diversões, som creme e vermelho, baús verde-água.
   {
-    floor: ['#8c5a3c', '#835236'],
-    ground: (c, x) => { c.fillStyle = 'rgba(30,10,10,.25)'; for (const k of [15, 31, 47, 63]) c.fillRect(k, 0, 1.6, T); if (x % 2) c.fillRect(0, 40, T, 1.4); },
-    wall: (c) => {
-      block(c, '#f0e2c4', '#cbb384', 5);
-      box(c, 9, -8, 46, 38, 3, '#e4d2aa', 2.4);
-      disc(c, 32, 11, 11, '#b3202c', 2.6);
-      disc(c, 32, 11, 5, '#ffcf3a', 2);
-      c.fillStyle = '#a88f5f';
-      for (const x of [14, 26, 38, 50]) c.fillRect(x - 2, 42, 4, 17);
-    },
+    floor: ['#f9c078', '#f3b064'],
+    ground: (c, x) => { c.fillStyle = 'rgba(170,90,20,.22)'; for (const k of [31, 63]) c.fillRect(0, k, T, 1.6); c.fillRect(x % 2 ? 20 : 44, x % 2 ? 0 : 32, 1.6, 32); },
+    wall: (c) => speaker(c, '#fff3da', '#f0d6a4', '#ff4a4f', '#ffd23a', '#7a2348'),
     crate: (c) => {
-      block(c, '#3f7d5a', '#27543b', 9);
-      c.fillStyle = '#d9a441';
-      c.fillRect(12, -13, 6, 73); c.fillRect(46, -13, 6, 73);
-      box(c, 25, 38, 14, 14, 3, '#ffcf3a', 2.4);
-      disc(c, 32, 44, 2.4, INK);
+      block(c, '#22d3b4', '#0fb39a', 14);
+      c.fillStyle = '#ffd23a';
+      c.fillRect(12, -13, 7, 73); c.fillRect(45, -13, 7, 73);
+      box(c, 25, 36, 14, 14, 4, '#ffe887', 2.4);
+      disc(c, 32, 42, 2.4, INK);
     },
   },
-  // Turnê sem fim: asfalto, cones de concreto, malas de viagem.
+  // Turnê sem fim: avenida na praia, blocos de sinalização e malas.
   {
-    floor: ['#6f7a8c', '#697486'],
-    ground: (c, x, y) => { c.fillStyle = '#f3ead0'; if (y === 3 || y === 9) c.fillRect(14, 29, 36, 5); else if (x === 4 || x === 12) c.fillRect(29, 14, 5, 36); },
+    floor: ['#8f9fd6', '#8494ce'],
+    ground: (c, x, y) => { c.fillStyle = '#fff6d0'; c.beginPath(); if (y === 3 || y === 9) c.roundRect(12, 28, 40, 8, 3); else if (x === 4 || x === 12) c.roundRect(28, 12, 8, 40, 3); c.fill(); },
     wall: (c) => {
-      block(c, '#d5d9df', '#9aa2ae', 5);
-      c.save();
-      c.beginPath(); c.roundRect(4, 41, 56, 17, 3); c.clip();
-      for (let i = -1; i < 6; i++) {
-        c.fillStyle = i % 2 ? '#ffcf3a' : '#2c2840';
-        c.beginPath(); c.moveTo(i * 13, 60); c.lineTo(i * 13 + 14, 40); c.lineTo(i * 13 + 27, 40); c.lineTo(i * 13 + 13, 60); c.fill();
-      }
-      c.restore();
-      disc(c, 14, -4, 3, '#9aa2ae'); disc(c, 50, -4, 3, '#9aa2ae'); disc(c, 14, 28, 3, '#9aa2ae'); disc(c, 50, 28, 3, '#9aa2ae');
+      block(c, '#ffffff', '#f3f0fb', 13);
+      box(c, 13, -6, 38, 35, 7, '#ff5a6e', 0);
+      box(c, 21, 1, 22, 21, 4, '#ffffff', 0);
+      c.fillStyle = '#ff5a6e'; c.fillRect(3, 44, 58, 9);
     },
     crate: (c) => {
-      block(c, '#f2a03d', '#b96a1a', 8);
-      box(c, 21, 40, 22, 9, 4, '#5a3413', 0);
-      c.fillStyle = '#7a4a1c'; c.fillRect(8, -12, 6, 40); c.fillRect(50, -12, 6, 40);
-      box(c, 20, -4, 15, 11, 2, '#fff3dc', 1.8); box(c, 31, 9, 13, 13, 6.5, '#23b5f5', 1.8);
+      block(c, '#ffc04a', '#f79a1c', 13);
+      c.fillStyle = '#ff9417'; for (const x of [9, 29, 49]) c.fillRect(x, -13, 6, 72);
+      box(c, 15, -5, 16, 12, 3, '#ffffff', 0); disc(c, 43, 15, 7.5, '#2fb4ff');
+      box(c, 21, 39, 22, 8, 4, '#6a3a8f', 0);
     },
   },
 ];
@@ -248,7 +250,7 @@ export class Renderer {
     this.stamp(this.wall, theme.wall);
     this.stamp(this.crate, theme.crate);
     this.stamp(this.fallen, (c) => {
-      block(c, '#ffcf3a', '#8a6a12', 8);
+      block(c, '#ffc21f', '#e08a10', 11);
       disc(c, 32, 11, 18, '#fff7d6', 3);
       for (let i = 0; i < 3; i++) { c.fillStyle = INK; c.fillRect(17, 2 + i * 8, 30, 2.4); }
     });
@@ -257,7 +259,7 @@ export class Renderer {
     const c = this.ground.getContext('2d')!;
     c.scale(this.scale, this.scale);
     c.translate(PAD, TOP);
-    box(c, -8, -8, W * T + 16, H * T + 16, 14, '#1c1230', 0);
+    box(c, -8, -8, W * T + 16, H * T + 16, 16, ['#ff4f8b', '#25cfc4', '#ff4fb0', '#ff5a5f', '#ffb81f', '#2fb4ff'][g.map], 0);
     for (let i = 0; i < CELLS; i++) {
       const [x, y] = [i % W, Math.floor(i / W)];
       c.save();
@@ -403,14 +405,14 @@ export class Renderer {
       const [x, y] = [(i % W) * T, Math.floor(i / W) * T];
       if (g.map === 2 && g.tiles[i] !== 1) {
         const hue = (i * 47 + Math.floor(t * 1.5) * 73) % 360;
-        c.fillStyle = `hsl(${hue} 48% ${30 + Math.sin(t * 3 + i) * 5}%)`;
+        c.fillStyle = `hsl(${hue} 82% ${62 + Math.sin(t * 3 + i) * 5}%)`;
         c.fillRect(x + 2.5, y + 2.5, T - 5, T - 5);
       }
       if (f >= 1 && f <= 4) {
         c.save();
         c.translate(x + T / 2, y + T / 2);
         c.rotate(((f - 1) * Math.PI) / 2);
-        c.fillStyle = '#4a3d63';
+        c.fillStyle = '#6a4be0';
         c.fillRect(-T / 2, -T / 2, T + 0.5, T + 0.5);
         c.beginPath();
         c.rect(-T / 2, -T / 2, T, T);
@@ -757,7 +759,7 @@ export function poster(c: C, text: string, x: number, y: number, size: number, f
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.lineJoin = 'round';
-  c.font = `${size}px Shrikhand, serif`;
+  c.font = `${size}px 'Lilita One', sans-serif`;
   c.lineWidth = size * 0.2;
   c.strokeStyle = INK;
   c.strokeText(text, 0, 0);
@@ -772,7 +774,7 @@ export function headline(c: C, g: GameView, names: string[], cx: number, cy: num
     const n = Math.ceil(left / 60);
     poster(c, String(n), cx, cy, 150 * k * (1 + ((left % 60) / 60) ** 3 * 0.8), ['#e5382a', '#e5382a', '#ff9a2a', '#ffcf3a'][n] ?? '#ffcf3a', -0.06);
   } else if (g.phase === 1 && g.tick < COUNTDOWN + 45) poster(c, 'No palco!', cx, cy, 104 * k, '#ffcf3a', -0.05);
-  else if (g.phase === 1 && g.limit && g.tick >= g.limit && g.tick < g.limit + 110) poster(c, 'Fecha a cortina!', cx, cy, 92 * k, '#ff7a4d', -0.04);
+  else if (g.phase === 1 && g.limit && g.tick >= g.limit && g.tick < g.limit + 110) poster(c, 'Acabou o tempo!', cx, cy, 92 * k, '#ff7a4d', -0.04);
   if (g.phase === 2) {
     const pop = Math.min(1, g.ending / 14) * k;
     const won = names[g.winner];
