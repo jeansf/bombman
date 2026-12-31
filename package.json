@@ -1,0 +1,29 @@
+{
+  "name": "pavio-pop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "engine": "bash scripts/build-engine.sh",
+    "test": "bash scripts/test-engine.sh",
+    "balanco": "bash scripts/test-engine.sh balanco -- --ignored --nocapture",
+    "check": "tsc --noEmit",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "e2e": "vite build && node e2e/partida.ts",
+    "publicar": "bash scripts/publish.sh"
+  },
+  "dependencies": {
+    "@fontsource-variable/familjen-grotesk": "^5.2.5",
+    "@fontsource/shrikhand": "^5.2.5",
+    "peerjs": "^1.5.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright": "1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
