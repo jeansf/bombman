@@ -54,11 +54,21 @@ No `e2e`, `CHROME=caminho` escolhe o navegador, `REAL=1` usa o serviço público
 | Sala: lugares, rodadas, comandos de todos | `src/room.ts` |
 | Ligação entre os navegadores | `src/net.ts` |
 | Partida nesta tela, com predição | `src/match.ts` |
-| Desenho dos astros | `src/stars.ts` |
-| Desenho do palco | `src/render.ts` |
+| Palco em 3D: câmera, luz, partida | `src/three/world.ts` |
+| Astros em 3D | `src/three/cast.ts` |
+| Blocos, caixas, chão e cortina de cada palco | `src/three/props.ts` |
+| Fogo, faíscas, fumaça e cacos | `src/three/effects.ts` |
+| Rosto e roupa dos astros, e o desenho leve | `src/stars.ts` |
+| Palco no modo leve | `src/render.ts` |
 | Som e música, feitos na hora | `src/sound.ts` |
 
 O motor usa só inteiros e nenhuma fonte de acaso externa: com a mesma semente e os mesmos comandos, a partida é idêntica em qualquer máquina. O navegador de quem cria a sala junta os comandos dos cinco, 60 vezes por segundo, e manda a lista a todos; cada um refaz a partida por conta própria. Para o boneco responder na hora, cada tela copia a partida confirmada e corre alguns passos à frente com os próprios comandos. De dois em dois segundos um resumo confere se ninguém se perdeu.
+
+## Gráficos
+
+O palco é 3D (three.js), modelado em código, sem arquivos de imagem. Se a máquina não acompanha, o jogo baixa a resolução, depois tira as sombras e, em último caso, passa para o modo leve, em 2D. A escolha também está em Ajustes, até no meio da partida. As regras são as mesmas nos dois, e cada pessoa da sala usa o que preferir.
+
+`?leve` abre direto no modo leve; `?3d` trava o 3D na qualidade cheia, para fotos e testes.
 
 ## Limites conhecidos
 

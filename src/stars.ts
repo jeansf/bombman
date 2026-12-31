@@ -9,8 +9,9 @@ export interface Pose {
   /** Fase do passo, em radianos; `null` parado. */
   step: number | null;
   time: number;
-  mood?: 'normal' | 'dizzy' | 'win' | 'burnt';
+  mood?: Mood;
 }
+export type Mood = 'normal' | 'blink' | 'dizzy' | 'win' | 'burnt' | 'left' | 'right';
 type C = CanvasRenderingContext2D;
 export const INK = '#1c1230';
 
@@ -355,7 +356,7 @@ export const lookOf = (dir: number): Look => (dir === 1 ? 'back' : dir === 3 || 
 
 function eye(c: C, x: number, y: number, art: Art, look: Look, pose: Pose) {
   const { size, lid, lash, glance } = { size: 5.6, ...art.eyes };
-  const side = glance ? Math.max(-1, Math.min(1, Math.sin(pose.time * 2.2) * 2.4)) * size * 0.4 : look === 'side' ? 1.8 : 0;
+  const side = pose.mood === 'left' || pose.mood === 'right' ? size * (pose.mood === 'left' ? -0.42 : 0.42) : glance ? Math.max(-1, Math.min(1, Math.sin(pose.time * 2.2) * 2.4)) * size * 0.4 : look === 'side' ? 1.8 : 0;
   if (pose.mood === 'dizzy') {
     c.beginPath();
     for (let a = 0; a < 11; a += 0.5) c.lineTo(x + Math.cos(a + pose.time * 6) * a * 0.62, y + Math.sin(a + pose.time * 6) * a * 0.62);
@@ -364,7 +365,7 @@ function eye(c: C, x: number, y: number, art: Art, look: Look, pose: Pose) {
     return c.stroke();
   }
   // Pisca de vez em quando.
-  if (pose.mood !== 'win' && (pose.time * 0.37 + art.legs.charCodeAt(2) * 0.13) % 1 < 0.035) return put(c, `M${x - size} ${y}q${size} 4 ${size * 2} 0`, null, 2.6);
+  if (pose.mood === 'blink' || (pose.mood !== 'win' && (pose.time * 0.37 + art.legs.charCodeAt(2) * 0.13) % 1 < 0.035)) return put(c, `M${x - size} ${y}q${size} 4 ${size * 2} 0`, null, 2.6);
   if (pose.mood === 'win') return put(c, `M${x - size} ${y + 2}q${size} -9 ${size * 2} 0`, null, 3.2);
   put(c, oval(x, y, size, size * 1.2), '#fff', 2.2);
   dot(c, x + side, y + 1, size * (size > 8 ? 0.36 : 0.56), INK);
@@ -502,4 +503,35 @@ function burnt(star: number) {
     soot.set(star, el);
   }
   return el;
+}
+
+// ---- para o boneco em 3D: o rosto e a roupa viram pintura sobre o modelo ----
+
+export const paletteOf = (star: number) => {
+  const { skin, top, legs, shoes, sleeve, gloves } = ART[star];
+  return { skin, top, legs, shoes, sleeve, gloves: gloves ?? [skin, skin] };
+};
+export const glances = (star: number) => ART[star].eyes?.glance === true;
+
+/** O rosto de frente, sem a cabeça. */
+export function paintFace(c: C, star: number, mood: Mood) {
+  c.lineJoin = c.lineCap = 'round';
+  if (mood === 'burnt') {
+    for (const x of [-14, 14]) {
+      dot(c, x, -78, 8, '#fff');
+      dot(c, x, -78, 3, INK);
+    }
+    return;
+  }
+  // Um instante em que ninguém pisca sozinho.
+  const pose: Pose = { dir: 3, step: null, time: 0, mood };
+  while (mood !== 'blink' && (pose.time * 0.37 + ART[star].legs.charCodeAt(2) * 0.13) % 1 < 0.05) pose.time += 0.3;
+  for (const x of [-14, 14]) eye(c, x, -78, ART[star], 'front', pose);
+  ART[star].face(c, 'front');
+}
+
+/** A roupa, de frente ou de costas. */
+export function paintTorso(c: C, star: number, look: 'front' | 'back') {
+  c.lineJoin = c.lineCap = 'round';
+  ART[star].torso(c, look, 1.3);
 }

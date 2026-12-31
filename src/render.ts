@@ -296,9 +296,11 @@ export class Renderer {
 
   events(list: Event[], g: GameView, names: string[]) {
     const now = performance.now();
-    for (const [kind, a, b, c] of list) {
+    for (const event of list) {
+      const [kind, a, b, c] = event;
       const p = mid(a);
-      const say = (text: string, color = '#fff') => this.pops.push({ x: p.x, y: p.y - 60, text, color, at: now });
+      const words = callout(event, names);
+      if (words) this.pops.push({ x: p.x, y: p.y - 60, text: words[0], color: words[1], at: now });
       switch (kind) {
         case EV.boom:
           this.burst(p.x, p.y, 16, ['#ffcf3a', '#ff7a4d', '#ff5fa2', COLORS[b] ?? '#fff'], 1);
@@ -311,14 +313,12 @@ export class Renderer {
         case EV.out:
           this.burst(p.x, p.y - 30, 34, [COLORS[b], '#fff', '#ffcf3a'], 1.3);
           this.shake = 12;
-          say(c === b ? 'na própria bomba!' : names[c] ? `${names[c]} apagou!` : 'fora!', COLORS[b]);
           break;
         case EV.show:
           this.burst(p.x, p.y - 30, 14, [COLORS[b], '#fff'], 0.9);
           break;
         case EV.shield:
           this.burst(p.x, p.y - 30, 24, ['#c9d3e0', '#fff', '#8fa4c4'], 1.1);
-          say('colete!', '#dfe9f7');
           break;
         case EV.portal:
           this.burst(p.x, p.y, 12, ['#ff8ad0', '#b9d8ff'], 0.7, 0);
@@ -329,10 +329,6 @@ export class Renderer {
           break;
         case EV.splat:
           this.burst(p.x, p.y - 20, 18, ['#e5382a', '#ff7a4d', '#58cf4a'], 0.8);
-          say('ploft!', '#ff8f7d');
-          break;
-        case EV.slip:
-          say('pegadinha!', '#ffe066');
           break;
         case EV.end:
           if (g.players[b]) for (let k = 0; k < 6; k++) this.burst(Math.random() * W * T, Math.random() * 200, 26, COLORS, 1.1, 240);
@@ -716,7 +712,7 @@ export class Renderer {
   private tag(i: number, name: string, mine: boolean) {
     const c = this.c;
     const s = this.shown[i];
-    c.font = '700 15px "Familjen Grotesk Variable", sans-serif';
+    c.font = '700 15px "Fredoka Variable", sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     const w = c.measureText(name).width + 14;
@@ -749,42 +745,56 @@ export class Renderer {
 
   private signs(g: GameView, now: number, names: string[]) {
     const c = this.c;
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.lineJoin = 'round';
-    const write = (text: string, x: number, y: number, size: number, fill: string, tilt = 0) => {
-      c.save();
-      c.translate(x, y);
-      c.rotate(tilt);
-      c.font = `${size}px Shrikhand, serif`;
-      c.lineWidth = size * 0.2;
-      c.strokeStyle = INK;
-      c.strokeText(text, 0, 0);
-      c.fillStyle = fill;
-      c.fillText(text, 0, 0);
-      c.restore();
-    };
     this.pops = this.pops.filter((p) => now - p.at < 1100);
     for (const p of this.pops) {
       const k = (now - p.at) / 1100;
       c.globalAlpha = Math.min(1, (1 - k) * 3);
-      write(p.text, Math.min(W * T - 90, Math.max(90, p.x)), Math.max(10, p.y - k * 34), 26, p.color, -0.04);
+      poster(c, p.text, Math.min(W * T - 90, Math.max(90, p.x)), Math.max(10, p.y - k * 34), 26, p.color, -0.04);
       c.globalAlpha = 1;
     }
-    const [cx, cy] = [(W * T) / 2, (H * T) / 2 - 20];
-    if (g.phase === 0) {
-      const left = COUNTDOWN - g.tick;
-      const n = Math.ceil(left / 60);
-      const k = 1 + ((left % 60) / 60) ** 3 * 0.8;
-      write(String(n), cx, cy, 150 * k, ['#e5382a', '#e5382a', '#ff9a2a', '#ffcf3a'][n] ?? '#ffcf3a', -0.06);
-    } else if (g.phase === 1 && g.tick < COUNTDOWN + 45) write('No palco!', cx, cy, 104, '#ffcf3a', -0.05);
-    else if (g.phase === 1 && g.limit && g.tick >= g.limit && g.tick < g.limit + 110) write('Fecha a cortina!', cx, cy, 92, '#ff7a4d', -0.04);
-    if (g.phase === 2) {
-      const pop = Math.min(1, g.ending / 14);
-      const won = names[g.winner];
-      write(won ?? 'Ninguém sobrou!', cx, cy - 34, 90 * pop + 1, won ? COLORS[g.winner] : '#fff', -0.04);
-      if (won) write('leva a rodada', cx, cy + 46, 50 * pop + 1, '#fff', -0.04);
-    }
+    headline(c, g, names, (W * T) / 2, (H * T) / 2 - 20, 1);
+  }
+}
+
+/** Letra de cartaz, com contorno grosso. */
+export function poster(c: C, text: string, x: number, y: number, size: number, fill: string, tilt = 0) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(tilt);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.lineJoin = 'round';
+  c.font = `${size}px Shrikhand, serif`;
+  c.lineWidth = size * 0.2;
+  c.strokeStyle = INK;
+  c.strokeText(text, 0, 0);
+  c.fillStyle = fill;
+  c.fillText(text, 0, 0);
+  c.restore();
+}
+/** Contagem, avisos e fim de rodada; `k` é o tamanho em relação a um palco de 1088 de largura. */
+export function headline(c: C, g: GameView, names: string[], cx: number, cy: number, k: number) {
+  if (g.phase === 0) {
+    const left = COUNTDOWN - g.tick;
+    const n = Math.ceil(left / 60);
+    poster(c, String(n), cx, cy, 150 * k * (1 + ((left % 60) / 60) ** 3 * 0.8), ['#e5382a', '#e5382a', '#ff9a2a', '#ffcf3a'][n] ?? '#ffcf3a', -0.06);
+  } else if (g.phase === 1 && g.tick < COUNTDOWN + 45) poster(c, 'No palco!', cx, cy, 104 * k, '#ffcf3a', -0.05);
+  else if (g.phase === 1 && g.limit && g.tick >= g.limit && g.tick < g.limit + 110) poster(c, 'Fecha a cortina!', cx, cy, 92 * k, '#ff7a4d', -0.04);
+  if (g.phase === 2) {
+    const pop = Math.min(1, g.ending / 14) * k;
+    const won = names[g.winner];
+    poster(c, won ?? 'Ninguém sobrou!', cx, cy - 34 * k, 90 * pop + 1, won ? COLORS[g.winner] : '#fff', -0.04);
+    if (won) poster(c, 'leva a rodada', cx, cy + 46 * k, 50 * pop + 1, '#fff', -0.04);
+  }
+}
+/** O que dizer em cima de um acontecimento. */
+export function callout([kind, , b, c]: Event, names: string[]): [text: string, color: string] | null {
+  switch (kind) {
+    case EV.out: return [c === b ? 'na própria bomba!' : names[c] ? `${names[c]} apagou!` : 'fora!', COLORS[b]];
+    case EV.shield: return ['colete!', '#dfe9f7'];
+    case EV.splat: return ['ploft!', '#ff8f7d'];
+    case EV.slip: return ['pegadinha!', '#ffe066'];
+    default: return null;
   }
 }
 /** Quanto falta para o número voltar, de 0 (pronto) a 1. */

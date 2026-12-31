@@ -1,4 +1,4 @@
-import '@fontsource-variable/familjen-grotesk';
+import '@fontsource-variable/fredoka';
 import '@fontsource/shrikhand';
 import './style.css';
 import { COLORS, ITEMS, LEVELS, MAPS, STARS } from './data.ts';
@@ -11,6 +11,7 @@ import { charge, Renderer } from './render.ts';
 import type { Options, ServerMsg } from './room.ts';
 import { click, playEvents, setVolume, startMusic, stopMusic, tempo, volume, wake } from './sound.ts';
 import { drawStar, type Pose } from './stars.ts';
+import type { World } from './three/world.ts';
 
 type RoomMsg = Extract<ServerMsg, { t: 'room' }>;
 type Child = Node | string | null | false | undefined;
@@ -43,9 +44,15 @@ function paintStars(time: number) {
     const [w, hh] = [el.clientWidth, el.clientHeight];
     if (!w) continue;
     const head = el.classList.contains('head');
-    if (el.width !== Math.round(w * dpr)) {
+    const fresh = el.width !== Math.round(w * dpr) || el.height !== Math.round(hh * dpr);
+    if (fresh) {
       el.width = Math.round(w * dpr);
       el.height = Math.round(hh * dpr);
+    }
+    if (world) {
+      // Rosto é retrato parado; corpo inteiro se mexe, a meio ritmo.
+      if (fresh || (!head && tick % 2 === 0)) world.portrait(el, el.star, { mood: el.pose.mood === 'win' ? 'win' : 'normal', step: null, time: time + el.star * 0.7 }, head);
+      continue;
     }
     const c = el.getContext('2d')!;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -63,6 +70,8 @@ let session: Session | null = null;
 let room: RoomMsg | null = null;
 let match: Match | null = null;
 let renderer: Renderer | null = null;
+let world: World | null = null;
+let playing = { map: 0, round: 1 };
 let notice: string | null = null;
 let myStar = Number(localStorage.getItem('astro') ?? Math.floor(Math.random() * STARS.length)) % STARS.length || 0;
 let myName = localStorage.getItem('nome') ?? '';
@@ -92,10 +101,11 @@ const hooks: Hooks = {
         if (!match) match = new Match(session, room.me, input.read);
         match.onEvents = heard;
         match.begin(m.config, m.state);
+        playing = { map: m.config.map, round: m.round };
         game();
-        renderer!.begin();
+        renderer?.begin();
+        world?.begin();
         startMusic(m.config.map);
-        hud!.map(m.config.map, m.round);
         return;
       case 'f':
         if (session && !session.host) match?.frames(m);
@@ -108,9 +118,9 @@ const hooks: Hooks = {
 };
 
 function heard(events: Event[]) {
-  if (!events.length || !match || !renderer || !room) return;
+  if (!events.length || !match || !hud || !room) return;
   playEvents(events, room.me);
-  renderer.events(events, match.view().sure, room.seats.map((s) => s.name));
+  (world ?? renderer)?.events(events, match.view().sure, room.seats.map((s) => s.name));
   if (events.some((e) => e[0] === EV.last)) tempo.rush = true;
 }
 
@@ -159,13 +169,13 @@ function home(problem?: string) {
     localStorage.setItem('astro', String(star));
     for (const [i, b] of [...row.children].entries()) {
       b.setAttribute('aria-pressed', String(i === star));
-      Object.assign(b.firstChild!, { pose: i === star ? { mood: 'win' } : {} });
+      if (b.firstChild) Object.assign(b.firstChild, { pose: i === star ? { mood: 'win' } : {} });
     }
     const s = STARS[star];
     about.replaceChildren(h('h2', {}, s.name), h('p', { class: 'line' }, s.line), h('p', {}, h('b', {}, `${s.show}: `), s.does));
   };
   const row = h('div', { class: 'lineup', role: 'group', 'aria-label': 'Escolha seu astro' },
-    ...STARS.map((s, i) => h('button', { type: 'button', 'aria-label': s.name, onclick: () => (wake(), click(), pick(i)) }, starEl(i))));
+    ...STARS.map((s, i) => h('button', { type: 'button', 'aria-label': s.name, onclick: () => (wake(), click(), pick(i)) }, world ? null : starEl(i))));
   const form = h('form', { class: 'ticket', onsubmit: (e: Event2) => { e.preventDefault(); code ? join() : open(); } },
     h('label', { for: 'nome' }, 'Seu nome no cartaz'),
     h('input', { id: 'nome', maxlength: '14', autocomplete: 'nickname', value: myName, placeholder: 'Nome' }),
@@ -176,15 +186,15 @@ function home(problem?: string) {
     code ? h('button', { type: 'button', onclick: () => { history.replaceState(null, '', location.pathname + location.search); home(); } }, 'Abrir outra sala') : null,
     h('button', { type: 'button', onclick: () => { const me = keepMe(); go(() => new Solo(me, [0, 1, 1, 2], hooks)); } }, 'Treinar com robôs'));
   const open = () => { const me = keepMe(); go(() => new Host(me, hooks)); };
+  world?.show('home');
   app.replaceChildren(h('main', { class: 'home' },
-    h('div', { class: 'rays', 'aria-hidden': 'true' }),
     h('header', {},
       h('h1', {}, h('span', {}, 'Pavio'), ' ', h('span', {}, 'Pop')),
       h('p', {}, 'Cinco astros, um palco e pavio curto.')),
     problem ? h('p', { class: 'problem', role: 'alert' }, problem) : null,
     h('div', { class: 'desk' }, about, form),
     row,
-    h('footer', {}, h('button', { type: 'button', onclick: howTo }, 'Como jogar'), h('button', { type: 'button', onclick: sound }, 'Som'), h('span', {}, `versão ${__VERSION__}`))));
+    h('footer', {}, h('button', { type: 'button', onclick: howTo }, 'Como jogar'), h('button', { type: 'button', onclick: settings }, 'Ajustes'), h('span', {}, `versão ${__VERSION__}`))));
   pick(myStar);
 }
 type Event2 = globalThis.Event;
@@ -208,6 +218,7 @@ function lobby() {
   const link = `${location.origin}${location.pathname}#${r.code}`;
   const taken = new Set(r.seats.map((s) => s.star));
   const mine = r.seats[r.me];
+  world?.show('back');
   app.replaceChildren(h('main', { class: 'lobby' },
     h('header', {},
       h('button', { type: 'button', onclick: () => (leave(), home()) }, 'Sair'),
@@ -215,7 +226,7 @@ function lobby() {
         ? h('div', { class: 'code' }, h('span', {}, 'Sala'), h('strong', {}, r.code),
           h('button', { type: 'button', onclick: (e: Event2) => share(link, e.currentTarget as HTMLElement) }, 'Copiar convite'))
         : h('div', { class: 'code' }, h('strong', {}, 'Treino')),
-      h('button', { type: 'button', onclick: sound }, 'Som')),
+      h('button', { type: 'button', onclick: settings }, 'Ajustes')),
     h('ol', { class: 'seats' }, ...Array.from({ length: 5 }, (_, i) => {
       const s = r.seats[i];
       if (!s) {
@@ -321,7 +332,7 @@ class Hud {
     if (key === this.last) return;
     this.last = key;
     this.stats.replaceChildren(...rows.filter(([, n]) => n !== '-').map(([item, n]) => h('span', { title: ITEMS[item].name }, h('img', { src: iconUrl(item), alt: ITEMS[item].name }), n)),
-      text ? h('p', {}, text) : '', p.alive && p.active ? h('p', { class: 'keys' }, `Espaço: bomba. Shift: ${STARS[p.star].show.toLowerCase()}.${p.remote || !this.boom.hidden ? ' Q: estourar.' : ''}`) : '');
+      text ? h('p', {}, text) : '', p.alive && p.active ? h('p', { class: 'keys' }, h('kbd', {}, 'Espaço'), 'bomba', h('kbd', {}, 'Shift'), STARS[p.star].show.toLowerCase(), p.remote || !this.boom.hidden ? h('kbd', {}, 'Q') : null, p.remote || !this.boom.hidden ? 'estourar' : null) : '');
   }
 }
 
@@ -330,10 +341,11 @@ function game() {
   if (!hud) {
     hud = new Hud();
     app.replaceChildren(hud.root);
-    renderer = new Renderer(hud.board);
+    if (!world) renderer = new Renderer(hud.board);
     fit();
   }
   hud.names(room!);
+  hud.map(playing.map, playing.round);
   input.clear();
   input.active = true;
 }
@@ -346,7 +358,7 @@ function menu() {
   const d = dialog('Menu', h('div', { class: 'column' },
     h('button', { type: 'button', class: 'big', onclick: () => d.close() }, 'Continuar'),
     h('button', { type: 'button', onclick: howTo }, 'Como jogar'),
-    h('button', { type: 'button', onclick: sound }, 'Som'),
+    h('button', { type: 'button', onclick: settings }, 'Ajustes'),
     h('button', { type: 'button', onclick: () => { d.close(); leave(); home(); } }, room?.me === 0 ? 'Encerrar para todos e sair' : 'Sair da partida'),
     room?.code ? h('p', {}, 'A partida continua enquanto este menu está aberto.') : null));
 }
@@ -358,8 +370,8 @@ function podium() {
   const r = room;
   const order = r.seats.map((s, i) => ({ s, i })).sort((a, b) => (b.i === r.champion ? 1 : 0) - (a.i === r.champion ? 1 : 0) || b.s.score - a.s.score);
   const winner = order[0];
+  world?.show('back');
   app.replaceChildren(h('main', { class: 'podium' },
-    h('div', { class: 'rays', 'aria-hidden': 'true' }),
     h('h1', {}, winner.s.name),
     h('p', {}, `levou o festival. ${STARS[winner.s.star].line}`),
     h('ol', {}, ...order.map(({ s, i }, place) => h('li', { class: `p${place + 1}`, style: `--c:${COLORS[i]}` },
@@ -382,11 +394,19 @@ function dialog(title: string, body: Node) {
   return d;
 }
 
-function sound() {
+function settings() {
   wake();
   const slider = (kind: 'fx' | 'music', text: string) => h('label', { class: 'slider' }, text,
     h('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(volume[kind]), oninput: (e: Event2) => { setVolume(kind, Number((e.target as HTMLInputElement).value)); if (kind === 'fx') click(); } }));
-  dialog('Som', h('div', { class: 'column' }, slider('fx', 'Efeitos'), slider('music', 'Música')));
+  const option = (light: boolean, text: string) => h('button', { type: 'button', 'aria-pressed': String(light === !world), onclick: (e: Event2) => {
+    click();
+    for (const b of (e.currentTarget as HTMLElement).parentElement!.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+    localStorage.setItem('graficos', light ? 'leve' : '3d');
+    void graphics(light);
+  } }, text);
+  dialog('Ajustes', h('div', { class: 'column' }, slider('fx', 'Efeitos'), slider('music', 'Música'),
+    h('fieldset', {}, h('legend', {}, 'Gráficos'), h('div', {}, option(false, '3D'), option(true, 'Leve'))),
+    h('p', {}, 'Se o jogo engasgar, use o modo leve. A partida é a mesma nos dois.')));
 }
 
 function howTo() {
@@ -403,16 +423,67 @@ function howTo() {
     h('ul', { class: 'maps' }, ...MAPS.map((m) => h('li', {}, h('b', {}, `${m.name}. `), m.does)))));
 }
 
+// ---- gráficos ----
+
+/** Liga o palco em 3D ou volta para o desenho leve, sem interromper a partida. */
+async function graphics(light: boolean) {
+  if (light === !world) return;
+  if (light) {
+    world?.close();
+    world = null;
+  } else {
+    try {
+      const made = new (await import('./three/world.ts')).World();
+      made.fixed = params.has('3d');
+      made.onLost = () => void graphics(true);
+      document.body.prepend(made.canvas);
+      world = made;
+    } catch (e) {
+      console.warn('Sem 3D neste navegador; segue o modo leve.', e);
+      return;
+    }
+  }
+  document.body.classList.toggle('tres', Boolean(world));
+  if (!app.childElementCount) return;
+  if (hud) {
+    hud = null;
+    renderer = null;
+    game();
+  } else if (room?.phase === 'lobby') lobby();
+  else if (room?.phase === 'podium') podium();
+  else {
+    // O que já estava digitado continua lá.
+    const typed = [...document.querySelectorAll<HTMLInputElement>('.ticket input')].map((i) => [i.id, i.value, i === document.activeElement] as const);
+    home(document.querySelector('.problem')?.textContent ?? undefined);
+    for (const [id, value, on] of typed) {
+      const field = document.querySelector<HTMLInputElement>(`#${id}`)!;
+      field.value = value;
+      if (on) field.focus();
+    }
+  }
+}
+const params = new URLSearchParams(location.search);
+
 // ---- laço ----
 
 let tick = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
+  tick++;
   paintStars(now / 1000);
-  if (!match || !renderer || !hud || !room) return;
-  if (tick++ % 60 === 0) fit();
+  if (!match || !hud || !room) {
+    const row = document.querySelector('.lineup')?.getBoundingClientRect();
+    world?.hallFrame(now / 1000, row ? { x: row.x, y: row.y, w: row.width, h: row.height } : { x: 0, y: innerHeight * 0.55, w: innerWidth, h: innerHeight * 0.35 }, row && matchMedia('(max-width: 820px), (max-height: 480px)').matches ? 5 : 10, myStar);
+    return;
+  }
+  if (tick % 60 === 1) fit();
   const { now: g, sure } = match.view();
-  renderer.draw(g, sure, room.me, room.seats.map((s) => s.name), session?.host ? 0 : 1);
+  const names = room.seats.map((s) => s.name);
+  const lag = session?.host ? 0 : 1;
+  if (world) {
+    const { x, y, width: w, height } = hud.stage.getBoundingClientRect();
+    world.draw(g, sure, room.me, names, lag, { x, y, w, h: height }, hud.board.getContext('2d')!);
+  } else renderer?.draw(g, sure, room.me, names, lag);
   if (tick % 5 === 0) hud.update(g, sure, room.me);
 }
 
@@ -425,9 +496,9 @@ addEventListener('beforeunload', (e) => {
 // Quem criou a sala e recarregou a página não tem mais sala para onde voltar.
 if (location.hash && sessionStorage.getItem('dono') === location.hash.slice(1)) history.replaceState(null, '', location.pathname + location.search);
 
-await loadEngine();
+await Promise.all([loadEngine(), graphics(params.has('leve') || (!params.has('3d') && localStorage.getItem('graficos') === 'leve'))]);
 clock(() => match?.run(performance.now()));
 home();
 requestAnimationFrame(frame);
 /** Para os testes. */
-Object.assign(window, { pavio: { view: () => match?.view(), session: () => session, room: () => room, notice: () => notice } });
+Object.assign(window, { pavio: { view: () => match?.view(), session: () => session, room: () => room, notice: () => notice, world: () => world, match: () => match } });

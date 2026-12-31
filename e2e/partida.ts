@@ -40,7 +40,8 @@ async function person(path = '', options: BrowserContextOptions = { viewport: { 
   const page = await (await browser.newContext(options)).newPage();
   if (!process.env.REAL) await page.routeWebSocket(/peerjs/, broker);
   page.on('pageerror', (e) => problems.push(String(e.stack)));
-  await page.goto(site + path);
+  // Cinco páginas em 3D ao mesmo tempo travam uma máquina comum; as regras são as mesmas no modo leve.
+  await page.goto(`${site}?leve${path}`);
   await page.waitForSelector('.home');
   return page;
 }
@@ -58,6 +59,19 @@ const ok = (what: string) => console.log(`ok   ${what}`);
 const photo = async (p: Page, name: string) => { if (process.env.FOTOS) await p.screenshot({ path: `${process.env.FOTOS}/${name}.png` }); };
 
 try {
+  // Uma página só com o palco em 3D: monta, joga e não reclama de nada.
+  const stage = await (await browser.newContext({ viewport: { width: 900, height: 560 } })).newPage();
+  stage.on('pageerror', (e) => problems.push(String(e.stack)));
+  await stage.goto(`${site}?3d`);
+  await stage.waitForSelector('canvas.world', { state: 'attached' });
+  await stage.click('text=Treinar com robôs');
+  await stage.click('text=Começar o show');
+  await stage.waitForFunction(() => ((window as unknown as Win).pavio.view()?.sure.tick ?? 0) > 60, null, { timeout: 120_000 });
+  assert.ok(await stage.evaluate(() => Boolean(document.querySelector('canvas.world'))));
+  await stage.context().close();
+  assert.deepEqual(problems, []);
+  ok('partida no palco em 3D');
+
   const solo = await person();
   await solo.fill('#nome', 'Só');
   await solo.click('text=Treinar com robôs');
