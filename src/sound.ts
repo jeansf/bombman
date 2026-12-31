@@ -91,6 +91,8 @@ export function playEvents(list: Event[], me: number) {
         else if (what === 4) run([784, 659, 784, 988], 'triangle', 0.06, 0.2);
         else if (what === 5) tone(master, t, 700, 90, 0.8, 'sine', 0.3);
         else if (what === 6) hiss(master, t, 0.25, 3200, 0.3, 'bandpass');
+        else if (what === 8) run([392, 370, 392, 330], 'triangle', 0.09, 0.2);
+        else if (what === 9) run([523, 659, 784, 1047, 1319], 'triangle', 0.07, 0.2);
         else { tone(master, t, 160, 70, 0.12, 'sine', 0.7); tone(master, t + 0.05, 300, 900, 0.4, 'sine', 0.14); }
         break;
       case EV.kick: tone(master, t, 170, 80, 0.12, 'sine', 0.7); break;

@@ -2,13 +2,15 @@
 export interface Star { name: string; line: string; show: string; does: string }
 export const STARS: Star[] = [
   { name: 'Maiquel Passinho', line: 'Anda para trás melhor do que muita gente anda para a frente.', show: 'Passinho', does: 'Desliza de costas, passa por cima de bombas e não se queima no caminho.' },
-  { name: 'Fredão Prateado', line: 'Bigode afinado em si bemol.', show: 'Agudo', does: 'A nota empurra as bombas em volta e trava quem estiver colado.' },
-  { name: 'Dona Marreta', line: 'Campeã do bairro desde 1974. Faz tricô entre os assaltos.', show: 'Gancho', does: 'Um soco que quebra caixa, arremessa bomba e manda gente longe.' },
-  { name: 'Élvis Topete', line: 'O topete chega ao palco dez minutos antes dele.', show: 'Rebolado', does: 'Quem está perto fica tonto e anda ao contrário.' },
-  { name: 'Carmem Quitanda', line: 'Leva a feira inteira na cabeça e ainda samba.', show: 'Banana', does: 'Deixa uma casca no chão. Quem pisar sai escorregando.' },
-  { name: 'Tio Relativo', line: 'Atrasado? Depende do observador.', show: 'Relatividade', does: 'Uma bolha segura os pavios e deixa os outros em câmera lenta.' },
-  { name: 'Frida Flor', line: 'Pinta a si mesma e, se precisar, pinta uma parede.', show: 'Pincelada', does: 'Pinta uma caixa atrás de si e fecha a passagem.' },
-  { name: 'Rei Pelota', line: 'Mil e tantos gols, nenhum pavio apagado.', show: 'Bicicleta', does: 'Chuta uma bomba nova por cima de tudo, cinco casas adiante.' },
+  { name: 'Fredão Prateado', line: 'Bigode afinado em si bemol, punho sempre para o alto.', show: 'Agudo', does: 'A nota empurra as bombas em volta e trava quem estiver colado.' },
+  { name: 'Chuque Nórris', line: 'Ele não foge da bomba. A bomba é que pede licença.', show: 'Voadora', does: 'Um chute que quebra caixa, arremessa bomba e manda gente longe.' },
+  { name: 'Grétchi do GIF', line: 'Tem uma reação pronta para cada explosão.', show: 'Rebolado', does: 'Quem está perto fica tonto e anda ao contrário.' },
+  { name: 'Rique Rolado', line: 'Clique aqui e ganhe um item grátis. Pode confiar.', show: 'Pegadinha', does: 'Deixa um item falso no chão. Quem pegar sai escorregando.' },
+  { name: 'Quianu Tristonho', line: 'Só queria terminar o sanduíche em paz.', show: 'Pausa', does: 'Uma bolha segura os pavios e deixa os outros em câmera lenta.' },
+  { name: 'Nicolau Jaula', line: 'Está tudo sob controle. Olhe bem para a cara dele.', show: 'Jaula', does: 'Tranca a passagem com uma caixa atrás de si.' },
+  { name: 'Duáine Rochedo', line: 'A sobrancelha levanta mais peso do que você.', show: 'Arremesso', does: 'Joga uma bomba nova por cima de tudo, cinco casas adiante.' },
+  { name: 'João Travolto', line: 'Entrou no labirinto e até agora procura a saída.', show: 'Perdido', does: 'Para, olha para os lados e, quando vê, está em outro canto do palco.' },
+  { name: 'Ópera Uínfri', line: 'Hoje ninguém da plateia volta de mãos vazias.', show: 'Presente', does: 'Uma bomba para você, uma para você e uma para cada um dos outros.' },
 ];
 export const MAPS = [
   { name: 'Anfiteatro', does: 'Arcos de caixa de som e nenhuma surpresa no chão.' },

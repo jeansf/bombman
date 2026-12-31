@@ -1,9 +1,11 @@
 {
   "name": "pavio-pop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "engine": "bash scripts/build-engine.sh",
     "test": "bash scripts/test-engine.sh",

@@ -122,7 +122,8 @@ fn reach(g: &Game, me: usize, danger: &[i32; CELLS]) -> Reach {
             if g.tiles[to] != FREE && !(p.ghost > 60 + t as i16 && (g.tiles[to] == CRATE)) {
                 continue;
             }
-            if g.bomb_at(to).is_some() || g.peels.iter().any(|q| q.on == 1 && q.cell as usize == to) {
+            // Metade das pegadinhas engana o computador também.
+            if g.bomb_at(to).is_some() || g.peels.iter().any(|q| q.on == 1 && q.cell as usize == to && (q.owner as usize == me || (to + me) % 2 == 0)) {
                 continue;
             }
             if let Some(other) = maps::partner(&g.floor, to) {
@@ -173,7 +174,11 @@ pub fn think(g: &Game, me: usize, level: u8, rng: &mut Rng) -> u8 {
             None => r.order.iter().max_by_key(|&&c| danger[c]).map_or(0, |&c| steer(r.first[c])),
         };
         let trapped = shelter(g, &danger, &r).is_none();
-        if ready && trapped && danger[at] < 60 && [PASSINHO, AGUDO, RELATIVO, GANCHO].contains(&p.star) {
+        if ready && trapped && danger[at] < 60 && [PASSINHO, AGUDO, PAUSA, VOADORA].contains(&p.star) {
+            out |= SHOW;
+        }
+        // O perdido demora a sumir: pede antecedência, e o robô hesita como gente.
+        if ready && trapped && p.star == PERDIDO && rng.below(60) == 0 {
             out |= SHOW;
         }
         return out;
@@ -192,13 +197,15 @@ pub fn think(g: &Game, me: usize, level: u8, rng: &mut Rng) -> u8 {
             (4..=7).contains(&(x * dx + y * dy)) && x * dy + y * dx == 0
         });
         let go = match p.star {
-            GANCHO => g.tiles[ahead] == CRATE || foes.iter().any(|&j| spot(j) == ahead),
+            VOADORA => g.tiles[ahead] == CRATE || foes.iter().any(|&j| spot(j) == ahead),
             REBOLADO => close <= 4,
-            BANANA => close <= 5,
-            RELATIVO => close <= 3,
-            PINCEL => close <= 4,
-            BICICLETA => aligned,
+            PEGADINHA => close <= 5,
+            PAUSA => close <= 3,
+            // Com bomba acesa por perto, a jaula prende quem a fez.
+            JAULA => close <= 4 && g.placed(me) == 0,
+            ARREMESSO => aligned,
             AGUDO => close <= 2,
+            PRESENTE => true,
             _ => false,
         };
         if go {

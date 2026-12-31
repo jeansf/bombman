@@ -9,7 +9,7 @@ use game::*;
 
 const HEAD: usize = 12;
 const PER_PLAYER: usize = 30;
-const PER_BOMB: usize = 9;
+const PER_BOMB: usize = 10;
 const PER_TOMATO: usize = 4;
 const PER_PEEL: usize = 3;
 const GRIDS: usize = 6;
@@ -124,7 +124,7 @@ fn write_view(g: &Game, out: &mut [i32; VIEW]) {
         small.into_iter().chain(timers).for_each(&mut put);
     }
     for b in &g.bombs {
-        for v in [b.x, b.y, b.on as i32, b.owner as i32, b.fuse as i32, b.fly as i32, b.remote as i32, b.disco as i32, b.pierce as i32] {
+        for v in [b.x, b.y, b.on as i32, b.owner as i32, b.fuse as i32, b.fly as i32, b.remote as i32, b.disco as i32, b.pierce as i32, b.gift as i32] {
             put(v);
         }
     }
@@ -266,19 +266,19 @@ mod tests {
         run(&mut g, 0, 0, 25);
         assert!(g.players[0].x < before - 2 * UNIT);
         // Bicicleta: a bomba cai cinco casas adiante.
-        let mut g = arena(&[BICICLETA, 1, 2]);
+        let mut g = arena(&[ARREMESSO, 1, 2]);
         run(&mut g, 0, RIGHT, 1);
         run(&mut g, 0, SHOW, 1);
         run(&mut g, 0, 0, 45);
         assert_eq!(cell(g.bombs[0].x, g.bombs[0].y), W + 6);
         // Gancho: quebra a caixa da frente.
-        let mut g = arena(&[GANCHO, 1, 2]);
+        let mut g = arena(&[VOADORA, 1, 2]);
         g.tiles[W + 2] = CRATE;
         run(&mut g, 0, RIGHT, 1);
         run(&mut g, 0, SHOW, 20);
         assert_eq!(g.tiles[W + 2], FREE);
         // Pincel: fecha a passagem atrás.
-        let mut g = arena(&[PINCEL, 1, 2]);
+        let mut g = arena(&[JAULA, 1, 2]);
         run(&mut g, 0, RIGHT, 50);
         let (x, y) = at(&g, 0);
         run(&mut g, 0, SHOW, 1);
@@ -289,17 +289,33 @@ mod tests {
         g.players[1].y = g.players[0].y;
         run(&mut g, 0, SHOW, 1);
         assert!(g.players[1].dizzy > 100);
-        let mut g = arena(&[RELATIVO, 1]);
+        let mut g = arena(&[PAUSA, 1]);
         run(&mut g, 0, SHOW, 1);
         run(&mut g, 0, BOMB, 1);
         run(&mut g, 0, 0, 100);
         assert_eq!(g.bombs[0].fuse, FUSE);
-        let mut g = arena(&[BANANA, 1]);
+        let mut g = arena(&[PEGADINHA, 1]);
         run(&mut g, 0, SHOW, 1);
         assert_eq!(g.peels[0].on, 1);
         (g.players[1].x, g.players[1].y) = (g.players[0].x, g.players[0].y);
         run(&mut g, 0, 0, 2);
         assert!(g.players[1].dash > 0 && g.players[0].dash == 0);
+    }
+
+    #[test]
+    fn perdido_e_presente() {
+        let mut g = arena(&[PERDIDO, 1, 2]);
+        let from = at(&g, 0);
+        run(&mut g, 0, SHOW, 1);
+        run(&mut g, 0, RIGHT, 60);
+        assert_eq!(at(&g, 0), from, "parado enquanto procura");
+        run(&mut g, 0, 0, 20);
+        assert_ne!(at(&g, 0), from);
+        let mut g = arena(&[PRESENTE, 1, 2, 3, 4]);
+        run(&mut g, 0, SHOW, 1);
+        assert_eq!(g.bombs.iter().filter(|b| b.on == 1).count(), 4);
+        assert_eq!(g.placed(0), 0, "presente não gasta a bomba de quem deu");
+        assert!(g.bomb_at(cell(g.players[0].x, g.players[0].y)).is_none());
     }
 
     #[test]
@@ -361,7 +377,8 @@ mod tests {
                 draws += (g.winner == 254) as u32;
             }
             println!("palco {map}: {}s em média, {own} acidentes em 60, {draws} empates em 12", ticks / 12 / 60);
-            assert!(own < 24, "palco {map}: {own} acidentes");
+            // Conta também quem foi encurralado ou escorregou numa pegadinha para dentro do próprio fogo.
+            assert!(own < 30, "palco {map}: {own} acidentes");
         }
     }
 

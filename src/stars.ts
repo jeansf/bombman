@@ -51,7 +51,8 @@ interface Art {
   torso(c: C, look: Look, t: number): void;
   face(c: C, look: Look): void;
   hair(c: C, look: Look, t: number): void;
-  eyes?: { size: number; lid?: string; lash?: boolean };
+  /** `glance`: os olhos correm de um lado para o outro. */
+  eyes?: { size: number; lid?: string; lash?: boolean; glance?: boolean };
   ears?: boolean;
 }
 
@@ -122,240 +123,239 @@ const ART: Art[] = [
     eyes: { size: 5.6 },
     ears: true,
   },
-  // Dona Marreta: boxeadora de setenta e tantos, coque de lã, óculos, luvas de tricô.
+  // Chuque Nórris: chapéu de caubói, barba ruiva fechada, camisa jeans.
   {
-    skin: '#a86c45', shade: '#8a5231', top: '#6b3fa0', legs: '#f2e9d8', shoes: '#6b3fa0', sleeve: '#a86c45', gloves: ['#12a594', '#12a594'], fist: 11.5,
+    skin: '#edb58c', shade: '#d29468', top: '#4f7fb5', legs: '#8a6a45', shoes: '#4a2c1a', sleeve: '#5b8cc4',
     torso(c, look) {
-      put(c, 'M-22 -28Q0 -21 22 -28L23 -19Q0 -12 -23 -19Z', '#ffcf3a', 2.6);
-      if (look === 'front') {
-        put(c, 'M-12 -54Q0 -38 12 -54L9 -56Q0 -46 -9 -56Z', '#a86c45', 2.2);
-        put(c, oval(0, -22, 6, 5), '#fff2c4', 2.2);
-      }
-      if (look === 'back') put(c, 'M0 -46l2.6 6l6.4 .5l-5 4l1.7 6.4l-5.7 -3.5l-5.7 3.5l1.7 -6.4l-5 -4l6.4 -.5Z', '#ffcf3a', 1.6);
+      put(c, 'M-22 -23Q0 -16 22 -23L23 -17Q0 -10 -23 -17Z', '#4a2c1a', 2.4);
+      if (look === 'back') return put(c, 'M-21 -44Q0 -34 21 -44', null, 2.4, '#35608f');
+      put(c, 'M0 -52l0 32', null, 2.2, '#35608f');
+      put(c, 'M-16 -42l10 0l0 8l-5 3l-5 -3Zm22 0l10 0l0 8l-5 3l-5 -3Z', '#6d9dd3', 1.8);
+      put(c, oval(look === 'side' ? 12 : 0, -17, 7, 5), '#ffcf3a', 2.4);
     },
     face(c, look) {
-      const x = look === 'side' ? 15 : 0;
-      put(c, `M${x - 4} -66q4 4 8 0`, null, 2.8);
-      put(c, `M${x - 8} -57q8 6 16 -1`, null, 2.8);
-      put(c, `M${x + 6} -61l7 -3m-6 0l5 4`, null, 1.8, '#f3d7b8');
-      if (look === 'side') put(c, oval(15, -78, 10.5), 'rgba(255,255,255,.25)', 3, '#ff7a4d');
-      else {
-        put(c, oval(-14, -78, 11), 'rgba(255,255,255,.25)', 3, '#ff7a4d');
-        put(c, oval(14, -78, 11), 'rgba(255,255,255,.25)', 3, '#ff7a4d');
-        put(c, 'M-4 -79q4 -3 8 0', null, 3, '#ff7a4d');
-      }
+      if (look === 'side') put(c, 'M2 -73q10 -1 14 5q9 -2 16 2q4 21 -12 24q-22 2 -28 -14q3 -10 10 -17Z', '#b5602b', 2.8);
+      else put(c, 'M-33 -80q5 14 14 13q6 -6 19 -5q13 -1 19 5q9 1 14 -13q3 41 -33 41q-36 0 -33 -41Z', '#b5602b', 2.8);
+      const x = look === 'side' ? 17 : 0;
+      put(c, `M${x - 4} -71q4 4 8 0`, null, 2.6);
+      put(c, `M${x - 8} -58q8 -3 16 0`, null, 3.2);
+      put(c, look === 'side' ? 'M8 -88l15 3' : 'M-23 -90l16 4m30 -4l-16 4', null, 4.4, '#8d471d');
     },
     hair(c, look) {
-      put(c, oval(look === 'side' ? -8 : 0, -119, 13, 11), '#d9d4e6');
-      put(c, `M${look === 'side' ? -17 : -9} -121q9 -7 18 0m-17 6q8 -6 16 0`, null, 1.8, '#8f87a8');
-      if (look === 'back') put(c, 'M-33 -80q-4 -34 33 -34q37 0 33 34q-3 17 -14 18q-19 4 -38 0q-11 -2 -14 -18Z', '#d9d4e6');
-      else if (look === 'side') put(c, 'M29 -93q-5 -22 -32 -21q-32 2 -31 33q1 13 9 14l7 -2q-2 -14 4 -20q22 -1 43 -4Z', '#d9d4e6');
-      else put(c, 'M-33 -78q-6 -37 33 -37q39 0 33 37l-4 0q-1 -10 -5 -14q-12 -5 -24 -10q-10 7 -23 10q-5 4 -6 14Z', '#d9d4e6');
-      // Faixa de tricô na testa.
-      if (look !== 'back') put(c, look === 'side' ? 'M-29 -101q30 9 58 2l1 8q-30 6 -60 -2Z' : 'M-31 -98q31 -11 62 0l1 8q-32 -10 -64 0Z', '#12a594', 2.6);
-      else put(c, 'M-32 -96q32 9 64 0l1 8q-33 9 -66 0Z', '#12a594', 2.6);
+      if (look === 'back') put(c, 'M-33 -92q-3 26 4 33q29 9 58 0q7 -7 4 -33Z', '#b5602b');
+      if (look === 'side') put(c, 'M-31 -94q-6 28 4 35l13 -2q-3 -14 6 -21l0 -12Z', '#b5602b');
+      const x = look === 'side' ? 3 : 0;
+      put(c, `M${x - 24} -98q-2 -31 11 -33q8 0 13 6q5 -6 13 -6q13 2 11 33Z`, '#d9b27a');
+      put(c, `M${x - 24} -107q24 7 48 0l1 8q-25 7 -50 0Z`, '#6b3f22', 2.2);
+      put(c, `M${x - 46} -108q8 12 46 10q38 2 46 -10q3 20 -18 22q-28 4 -56 0q-21 -2 -18 -22Z`, '#d9b27a');
     },
-    eyes: { size: 5 },
-    ears: true,
+    eyes: { size: 5, lid: '#d99f75' },
   },
-  // Élvis Topete: topete monumental, costeleta, macacão branco de gola alta.
+  // Grétchi do GIF: cabelão, óculos escuros na testa, blazer de paetê.
   {
-    skin: '#f3c39c', shade: '#dba177', top: '#fbf8f0', legs: '#fbf8f0', shoes: '#fbf8f0', sleeve: '#fbf8f0',
-    behind(c, look) {
+    skin: '#e8b08a', shade: '#cc8d66', top: '#ff4f9a', legs: '#2b2140', shoes: '#ffcf3a', sleeve: '#ff6fae',
+    behind(c, look, t) {
       if (look === 'back') return;
-      put(c, 'M-25 -44Q-34 -66 -22 -66L0 -50L22 -66Q34 -66 25 -44Z', '#fbf8f0');
+      const z = Math.round(Math.sin(t * 3) * 3) / 2;
+      put(c, look === 'side' ? `M-26 -98q-18 30 ${-10 + z} 66q14 6 26 -4l4 -50Z` : `M-31 -96q-17 34 ${-8 + z} 62q10 5 18 -3l42 0q8 8 18 3q17 -28 ${-8 - z} -62Z`, '#e9b949');
     },
-    torso(c, look) {
-      if (look === 'front') {
-        put(c, 'M-10 -54L0 -28L10 -54Z', '#f3c39c', 2.4);
-        for (const [x, y] of [[-14, -43], [14, -43], [-12, -34], [12, -34]]) sparkle(c, x, y, 4.5, '#2f6fd0');
-      }
-      if (look === 'back') {
-        put(c, 'M-25 -46Q-33 -64 -20 -64Q0 -56 20 -64Q33 -64 25 -46Q0 -38 -25 -46Z', '#fbf8f0');
-        put(c, 'M0 -40l4 7l8 1l-6 6l1 8l-7 -4l-7 4l1 -8l-6 -6l8 -1Z', '#f2b21c', 1.8);
-      }
-      put(c, 'M-23 -26Q0 -18 23 -26L23 -17Q0 -9 -23 -17Z', '#f2b21c', 2.6);
-      if (look !== 'back') put(c, oval(look === 'side' ? 12 : 0, -18, 8, 6), '#e5382a', 2.4);
-    },
-    face(c, look) {
-      const x = look === 'side' ? 17 : 0;
-      put(c, `M${x - 4} -68q4 4 8 0`, null, 2.6);
-      // O beiço de lado.
-      put(c, `M${x - 9} -58q9 5 18 -4q-1 8 -9 8q-6 0 -9 -4Z`, '#d2645a', 2.2);
-    },
-    hair(c, look, t) {
-      const bob = Math.sin(t * 6) * 1.2;
-      const dark = '#1b1722';
-      if (look === 'back') return put(c, `M-33 -80q-6 -30 6 -40q10 ${-16 + bob} 29 -14q24 0 27 20q8 14 4 34q-3 15 -12 17q-21 5 -42 0q-9 -3 -12 -17Z`, dark);
-      if (look === 'side') {
-        put(c, `M34 -101q9 ${-14 + bob} -4 -25q-16 -13 -38 -6q-27 8 -27 47q1 17 10 18l8 -3l2 -12l5 0l3 15l6 -3l0 -22q13 -10 35 -9Z`, dark);
-        return put(c, `M-14 -118q18 -12 38 0`, null, 3, '#5a5070');
-      }
-      put(c, 'M-34 -88l0 25q5 5 9 -1l2 -24Z', dark, 2.6);
-      put(c, 'M34 -88l0 25q-5 5 -9 -1l-2 -24Z', dark, 2.6);
-      put(c, `M-35 -84q-10 -35 11 -45q17 ${-15 + bob} 41 -5q26 10 18 50l-5 0q-3 -13 -12 -15q-15 6 -28 -1q-9 1 -19 1q-3 6 -6 15Z`, dark);
-      put(c, `M-20 -118q19 ${-15 + bob} 38 -3m-32 11q14 -10 29 -3`, null, 3, '#5a5070');
-    },
-    eyes: { size: 5.6, lid: '#e0a985' },
-    ears: true,
-  },
-  // Carmem Quitanda: a feira na cabeça, argolas, babados.
-  {
-    skin: '#e6a97d', shade: '#c98758', top: '#f2b21c', legs: '#e5382a', shoes: '#f2b21c', sleeve: '#e6a97d',
-    torso(c, look) {
-      put(c, 'M-25 -34Q0 -26 25 -34L31 -9Q0 1 -31 -9Z', '#e5382a');
-      put(c, 'M-28 -22Q0 -13 28 -22L29 -16Q0 -7 -29 -16Z', '#f2b21c', 2);
-      put(c, 'M-20 -40Q0 -32 20 -40L21 -33Q0 -25 -21 -33Z', '#e6a97d', 2.2);
-      if (look !== 'back') for (const [x, col] of [[-8, '#12a594'], [0, '#e5382a'], [8, '#12a594']] as const) dot(c, x, -50, 4.4, col, 1.8);
-    },
-    behind(c, look) {
-      if (look === 'side') return;
-      for (const s of [-1, 1]) {
-        put(c, oval(s * 23, -45, 11, 8), '#f2b21c');
-        put(c, oval(s * 27, -40, 8, 6), '#e5382a', 2.4);
-      }
+    torso(c, look, t) {
+      if (look === 'front') put(c, 'M-9 -54L0 -30L9 -54Z', '#2b2140', 2.4);
+      for (let i = 0; i < 8; i++) if (Math.sin(t * 5 + i * 1.9) > -0.2) sparkle(c, [-15, 14, -12, 16, -17, 11, -4, 5][i], [-43, -41, -32, -31, -23, -22, -21, -26][i], 3.2, '#ffe3f0');
     },
     face(c, look) {
       const x = look === 'side' ? 16 : 0;
       put(c, `M${x - 3} -67q3 3 6 0`, null, 2.4);
-      put(c, `M${x - 11} -60q11 -4 22 0q-3 12 -11 12q-8 0 -11 -12Z`, '#c81e2f', 2.4);
-      put(c, `M${x - 7} -59q7 -2 14 0l-1 4q-6 1 -12 0Z`, '#fff', 0);
-      if (look === 'front') {
-        dot(c, -23, -65, 5, 'rgba(229,56,42,.32)');
-        dot(c, 23, -65, 5, 'rgba(229,56,42,.32)');
-      }
+      put(c, `M${x - 10} -58q5 -6 10 -2q5 -4 10 2q-10 10 -20 0Z`, '#e0336f', 2.4);
+      put(c, `M${x - 9} -58q9 3 18 0`, null, 1.8);
+      put(c, look === 'side' ? 'M8 -91q8 -5 15 -1' : 'M-23 -90q8 -7 16 -2m30 -2q0 0 0 4q-8 -7 -16 -2', null, 3.2, '#7a4a1c');
+      if (look === 'front') for (const s of [-23, 23]) dot(c, s, -65, 5, 'rgba(229,56,42,.28)');
     },
     hair(c, look, t) {
-      if (look === 'back') put(c, 'M-33 -84q-2 -24 33 -24q35 0 33 24q-2 17 -12 20q-21 6 -42 0q-10 -4 -12 -20Z', '#2a1620');
-      // Turbante.
-      put(c, look === 'side' ? 'M-34 -86q-4 -28 28 -28q32 0 36 22q-10 6 -30 4q-16 2 -26 14q-7 -4 -8 -12Z' : 'M-35 -88q0 -27 35 -27q35 0 35 27q-10 -7 -20 -7q-15 -2 -30 0q-10 0 -20 7Z', '#e5382a');
-      put(c, look === 'side' ? 'M-30 -98q28 -9 56 0' : 'M-31 -98q31 -10 62 0', null, 2.6, '#f2b21c');
-      const w = Math.sin(t * 5) * 1.5;
-      c.save();
-      c.translate(w, 0);
-      // Abacaxi, bananas, uvas e uma laranja.
-      put(c, 'M-3 -140q-9 -8 -8 -17q6 3 8 8q-1 -9 4 -15q5 6 4 15q3 -6 9 -8q1 10 -8 17Z', '#2f9e44', 2.4);
-      put(c, oval(1, -128, 11, 14), '#f7c531');
-      put(c, 'M-7 -134l15 12m-17 -4l12 9m4 -23l-14 14m18 -6l-14 14', null, 1.6, '#b9791a');
-      put(c, 'M-31 -108q-8 -14 -1 -26q4 -1 5 3q-3 10 8 19q-4 7 -12 4Z', '#ffe066', 2.6);
-      put(c, 'M-22 -108q-6 -13 2 -24q4 0 4 4q-3 10 8 17q-5 7 -14 3Z', '#ffd43b', 2.6);
-      for (const [x, y] of [[17, -121], [26, -119], [14, -113], [22, -112], [30, -111], [19, -105], [27, -104]]) dot(c, x, y, 5.2, '#8a4fd0', 2);
-      dot(c, -7, -112, 8, '#ff8a2a', 2.6);
-      c.restore();
-      if (look !== 'back') {
-        const xs = look === 'side' ? [-6] : [-34, 34];
-        for (const x of xs) put(c, oval(x, -58, 5.5, 7), null, 3.6, '#f2b21c');
+      const z = Math.round(Math.sin(t * 3) * 3) / 2;
+      const gold = '#e9b949';
+      if (look === 'back') {
+        put(c, `M-33 -84q0 -32 33 -32q33 0 33 32q14 26 ${4 + z} 52q-37 12 -74 0q-10 -26 4 -52Z`, gold);
+        put(c, 'M-14 -88q-8 26 0 46m28 -46q8 26 0 46m-14 -50l0 52', null, 2.2, '#b98420');
+      } else {
+        put(c, look === 'side' ? 'M29 -96q-6 -21 -32 -20q-31 2 -31 34q0 14 8 22q8 -4 7 -14q0 -14 12 -20q20 2 36 -2Z' : 'M-34 -70q-5 -46 34 -46q39 0 34 46q-7 -4 -8 -14q-3 -12 -15 -18q-8 12 -37 16q-3 10 -8 16Z', gold);
       }
+      // Óculos escuros na testa.
+      if (look === 'side') put(c, 'M4 -112q14 -4 22 4q0 9 -9 9q-10 0 -13 -13Zm0 2l-28 8', '#2b2140', 2.4);
+      if (look === 'front') put(c, 'M-27 -110q13 -7 26 0q-1 12 -13 12q-11 0 -13 -12Zm28 0q13 -7 26 0q-2 12 -13 12q-12 0 -13 -12Z', '#2b2140', 2.4, '#ffcf3a');
     },
-    eyes: { size: 6.4, lash: true },
+    eyes: { size: 6, lash: true },
   },
-  // Tio Relativo: cabelo eletrizado, bigode de vassoura, suéter gasto e giz na mão.
+  // Rique Rolado: topete ruivo de bom moço, sardas, paletó roxo com ombreira.
   {
-    skin: '#f0c7a3', shade: '#d7a27a', top: '#8a6f4d', legs: '#5a5f73', shoes: '#3a2c2a', sleeve: '#9c7f59',
+    skin: '#f7cba6', shade: '#dfa57b', top: '#6f4bb8', legs: '#2f3b57', shoes: '#f4efe2', sleeve: '#7e5acb',
     torso(c, look) {
-      if (look !== 'back') {
-        put(c, 'M-11 -54L0 -42L11 -54L8 -57L0 -50L-8 -57Z', '#fff', 2.2);
-        put(c, 'M-3 -46l6 0l2 14l-5 5l-5 -5Z', '#12797a', 2);
-      }
-      put(c, 'M-22 -22Q0 -15 22 -22', null, 2, '#5f4a30');
-      put(c, 'M10 -34l8 -1l0 8l-8 1Z', '#c08f4d', 1.8);
+      if (look === 'back') return put(c, 'M0 -40l0 24', null, 2.2, '#4c2f8c');
+      put(c, 'M-10 -54L0 -24L10 -54Z', '#ffd84d', 2.4);
+      put(c, 'M-10 -54l-6 12l12 12m14 -24l6 12l-12 12', null, 2.4, '#4c2f8c');
     },
     face(c, look) {
       const x = look === 'side' ? 16 : 0;
-      put(c, `M${x - 6} -73q6 9 12 0`, '#e3ad83', 2.6);
-      put(c, `M${x - 6} -55q6 5 12 0`, null, 2.4);
-      put(c, `M${x - 17} -57q2 -10 17 -10q15 0 17 10q-5 -2 -8 1q-5 -4 -9 0q-4 -4 -9 0q-4 -3 -8 -1Z`, '#f3f1f6', 2.4);
-      if (look === 'front') put(c, 'M-14 -97q14 -4 28 0m-24 -6q10 -3 20 0', null, 1.8, '#c58d64');
+      put(c, `M${x - 4} -69q4 4 8 0`, null, 2.6);
+      put(c, `M${x - 10} -61q10 4 20 -1q-2 10 -10 10q-8 0 -10 -9Z`, '#fff', 2.4);
+      for (const [a, b] of look === 'side' ? [[8, -67], [4, -64], [25, -66]] : [[-22, -67], [-17, -64], [-25, -62], [22, -67], [17, -64], [25, -62]]) dot(c, a, b, 1.4, '#cf7f4c');
+      put(c, look === 'side' ? 'M8 -91q8 -4 15 0' : 'M-22 -91q8 -4 15 0m14 0q7 -4 15 0', null, 3.4, '#b9521d');
     },
     hair(c, look, t) {
-      const z = Math.sin(t * 9) * 1.6;
-      const white = '#f3f1f6';
-      if (look === 'back') return put(c, `M-31 -62l-12 2l4 -10l-12 ${-3 + z}l9 -9l-9 -10l12 -2l-4 -13l13 3l1 -13l12 7l7 ${-12 + z}l10 10l10 -10l5 12l13 -6l0 13l12 0l-6 11l11 6l-11 7l9 ${10 + z}l-13 1l3 10l-12 -2q-22 9 -47 8Z`, white);
-      if (look === 'side') return put(c, `M24 -103l5 -12l-12 2l-5 ${-13 + z}l-10 10l-11 -9l-3 12l-14 -3l2 13l-13 3l8 10l-11 8l12 5l-6 ${11 + z}l12 -1l2 11l10 -7l6 -6q-2 -14 4 -22q10 -11 24 -12Z`, white);
-      put(c, `M-27 -78l-4 14l-7 -5l-9 5l2 -11l-11 ${-3 + z}l10 -8l-9 -10l13 -1l-3 -13l12 4l3 -12l10 7l7 ${-13 + z}q8 -3 -4 13q-13 8 -20 33Z`, white);
-      put(c, `M27 -78l4 14l7 -5l9 5l-2 -11l11 ${-3 - z}l-10 -8l9 -10l-13 -1l3 -13l-12 4l-3 -12l-10 7l-7 ${-13 - z}q-8 -3 4 13q13 8 20 33Z`, white);
-      put(c, `M-15 -108l3 -13l9 7l7 ${-11 + z}l5 12l9 -5l0 11q-16 -6 -33 -1Z`, white, 2.6);
+      const b = Math.round(Math.sin(t * 5) * 2) / 2;
+      const red = '#dd6b2a';
+      if (look === 'back') return put(c, `M-33 -84q-3 -26 8 -32q12 ${-10 + b} 28 -9q28 2 30 41q-3 12 -11 14q-22 5 -44 0q-9 -3 -11 -14Z`, red);
+      if (look === 'side') return put(c, `M36 -106q2 ${-15 + b} -12 -19q-20 -5 -36 5q-22 8 -20 38q1 12 7 13l7 -3l2 -13l5 0l4 -14q26 4 43 -7Z`, red);
+      put(c, `M-33 -80q-7 -29 8 -37q10 ${-15 + b} 32 -13q22 1 24 16q8 12 3 34l-5 0q0 -14 -6 -19q-24 5 -46 -2q-5 7 -5 21Z`, red);
+      put(c, 'M-15 -113q12 -9 32 -7m-28 14q14 -6 30 -5', null, 2.4, '#f39a5b');
     },
-    eyes: { size: 5.2, lid: '#e0b28c' },
+    eyes: { size: 5.6 },
     ears: true,
   },
-  // Frida Flor: a sobrancelha, a coroa de flores, o xale.
+  // Quianu Tristonho: cabelo comprido, barba rala, sobrancelha caída e um sanduíche.
   {
-    skin: '#c98d61', shade: '#aa6f45', top: '#12797a', legs: '#e5382a', shoes: '#3b1f2b', sleeve: '#f4efe2',
+    skin: '#e6b78f', shade: '#c79068', top: '#8b7355', legs: '#3f5573', shoes: '#5a3a24', sleeve: '#9a8263',
     torso(c, look) {
-      put(c, 'M-23 -28Q0 -20 23 -28L31 -6Q0 3 -31 -6Z', '#b3202c');
-      put(c, 'M-29 -12Q0 -3 29 -12', null, 3.4, '#ffcf3a');
-      put(c, look === 'back' ? 'M-26 -48Q0 -58 26 -48L0 -22Z' : 'M-26 -48Q0 -58 26 -48L21 -26L5 -40L0 -34L-5 -40L-21 -26Z', '#ff7a4d', 3);
-      if (look === 'front') for (const x of [-8, 0, 8]) dot(c, x, -50 + Math.abs(x) * -0.2 + 2, 3.6, '#2ec4b6', 1.6);
+      if (look === 'back') return put(c, 'M-20 -28q20 6 40 0', null, 2.2, '#5f4c35');
+      put(c, 'M-10 -55L-7 -17L7 -17L10 -55Q0 -50 -10 -55Z', '#dfe3e6', 2.4);
+      put(c, 'M-20 -29l9 2m31 -2l-9 2', null, 2.2, '#5f4c35');
     },
     face(c, look) {
       const x = look === 'side' ? 16 : 0;
-      put(c, `M${x - 4} -68q4 4 8 0`, null, 2.6);
-      put(c, `M${x - 8} -58q4 -5 8 -2q4 -3 8 2q-8 7 -16 0Z`, '#c81e2f', 2.2);
-      put(c, look === 'side' ? 'M4 -89q8 -7 15 0q5 -4 9 -3' : 'M-27 -88q12 -9 27 0q15 -9 27 0q-13 -4 -27 3q-14 -7 -27 -3Z', '#1d121b', look === 'side' ? 4.4 : 1.4);
-      if (look === 'front') {
-        dot(c, -22, -64, 4.6, 'rgba(229,56,42,.3)');
-        dot(c, 22, -64, 4.6, 'rgba(229,56,42,.3)');
-      }
+      put(c, look === 'side' ? 'M0 -62q8 6 16 4q8 -8 16 -2q-1 15 -16 14q-13 0 -16 -16Z' : 'M-24 -64q6 5 12 1q5 -6 12 -4q7 -2 12 4q6 4 12 -1q-4 18 -24 18q-20 0 -24 -18Z', '#4a3a35', 1.6);
+      put(c, `M${x - 4} -71q4 4 8 0`, null, 2.6);
+      put(c, `M${x - 7} -54q7 -6 14 0`, '#c98a72', 2.6);
+      put(c, look === 'side' ? 'M8 -92l16 5' : 'M-7 -94l-17 6m31 -6l17 6', null, 4, '#211a22');
     },
     hair(c, look, t) {
-      const dark = '#231722';
-      if (look === 'back') {
-        put(c, 'M-33 -84q-3 -29 33 -29q36 0 33 29q-3 18 -13 20q-20 5 -40 0q-10 -3 -13 -20Z', dark);
-        put(c, 'M0 -108l0 44', null, 2, '#5b4456');
-      } else if (look === 'side') put(c, 'M29 -95q-5 -20 -32 -19q-32 2 -31 33q1 14 10 14l10 -4q-2 -14 6 -20q16 0 37 -4Z', dark);
-      else put(c, 'M-33 -76q-7 -38 33 -38q40 0 33 38l-3 0q-3 -17 -30 -29q-27 12 -30 29Z', dark);
-      // Tranças enroladas e flores por cima.
-      put(c, look === 'side' ? 'M-30 -104q28 -16 54 0q-26 -7 -54 0Z' : 'M-31 -103q31 -18 62 0q-31 -8 -62 0Z', '#3a2636');
-      const flower = (x: number, y: number, r: number, col: string, mid: string) => {
-        const a0 = Math.sin(t * 2 + x) * 0.1;
-        for (let k = 0; k < 5; k++) {
-          const a = a0 + (k * Math.PI * 2) / 5;
-          dot(c, Math.round((x + Math.cos(a) * r * 0.62) * 4) / 4, Math.round((y + Math.sin(a) * r * 0.62) * 4) / 4, r * 0.58, col, 1.8);
-        }
-        dot(c, x, y, r * 0.4, mid, 1.4);
-      };
-      put(c, 'M-34 -106q-10 2 -10 10q9 1 13 -6m65 -4q10 2 10 10q-9 1 -13 -6', '#2f9e44', 2);
-      flower(-24, -109, 10, '#ff5fa2', '#ffcf3a');
-      flower(24, -109, 10, '#ffcf3a', '#e5382a');
-      flower(0, -116, 13, '#e5382a', '#ffcf3a');
+      const z = Math.round(Math.sin(t * 2) * 2) / 2;
+      const dark = '#211a22';
+      if (look === 'back') return put(c, `M-33 -84q-2 -32 33 -32q35 0 33 32q4 22 ${-2 + z} 32q-31 8 -64 0q-5 -12 0 -32Z`, dark);
+      if (look === 'side') return put(c, `M28 -98q-5 -19 -31 -18q-34 1 -32 38q0 18 4 27q12 5 19 -2q-2 -22 4 -32q12 -12 36 -13Z`, dark);
+      put(c, `M0 -103q-20 6 -23 24q-1 15 ${-3 + z} 26q-10 3 -14 -4q-10 -58 39 -59q50 2 40 59q-4 7 -14 4q-3 -11 ${-3 + z} -26q-3 -18 -22 -24Z`, dark);
     },
-    eyes: { size: 5.8, lash: true },
+    eyes: { size: 5.4, lid: '#d3a078' },
   },
-  // Rei Pelota: sorriso de campeão, coroa pequena e meião arriado.
+  // Nicolau Jaula: olhos esbugalhados, entradas, sorriso que não acaba, camisa de praia.
   {
-    skin: '#7a4a2e', shade: '#5f3620', top: '#ffd21f', legs: '#2a66c8', shoes: '#17131f', sleeve: '#ffd21f',
+    skin: '#f0c19a', shade: '#d49a70', top: '#14a38b', legs: '#e8d9b8', shoes: '#7a4a2e', sleeve: '#14a38b',
     torso(c, look) {
-      put(c, 'M-22 -24Q0 -17 22 -24L23 -12Q0 -5 -23 -12Z', '#2a66c8', 3);
-      if (look === 'back') {
-        put(c, 'M-11 -44l5 -3l0 17', null, 3.6, '#157a3c');
-        put(c, oval(5, -38, 5, 8), null, 3.6, '#157a3c');
-      } else put(c, 'M-10 -55L0 -44L10 -55', null, 4.4, '#157a3c');
+      for (const [x, y, k] of [[-14, -42, '#ff7a4d'], [13, -38, '#ffcf3a'], [-9, -25, '#ffcf3a'], [15, -24, '#ff7a4d'], [2, -34, '#fff']] as const) {
+        put(c, `M${x} ${y - 5}q4 2 2 4q5 0 4 3q-4 3 -6 1q-1 4 -4 2q-3 -4 0 -5q-4 -2 -1 -4q3 -1 5 -1Z`, k, 1.2);
+      }
+      if (look === 'front') put(c, 'M-10 -55L0 -40L10 -55', '#f0c19a', 2.6);
+    },
+    face(c, look) {
+      const x = look === 'side' ? 14 : 0;
+      put(c, `M${x - 4} -70q4 5 8 0`, '#dba67d', 2.6);
+      put(c, `M${x - 17} -63q17 5 34 0q-2 17 -17 17q-15 0 -17 -17Z`, '#fff', 2.8);
+      put(c, `M${x - 15} -55q15 4 30 0m-23 -6l1 13m7 -12l0 13m8 -14l-1 13`, null, 1.5);
+      put(c, look === 'side' ? 'M6 -98q10 -8 18 -1' : 'M-25 -96q8 -10 18 -4m32 4q-8 -10 -18 -4', null, 4, '#5a3a22');
+    },
+    hair(c, look) {
+      const brown = '#6b4527';
+      if (look === 'back') return put(c, 'M-33 -84q-2 -32 33 -32q35 0 33 32q0 16 -9 21q-24 6 -48 0q-9 -5 -9 -21Z', brown);
+      if (look === 'side') return put(c, 'M14 -110q-11 -10 -26 -5q-24 5 -22 35q1 15 9 17l8 -4q-2 -14 4 -21q2 -14 27 -22Z', brown);
+      put(c, 'M-33 -74q-7 -26 7 -36q8 -7 20 -7l6 10l6 -10q12 0 20 7q14 10 7 36l-5 -2q1 -17 -8 -27l-14 -3l-6 5l-6 -5l-14 3q-9 10 -8 27Z', brown);
+    },
+    eyes: { size: 8.4 },
+    ears: true,
+  },
+  // Duáine Rochedo: careca que brilha, uma sobrancelha no teto, ombros de armário.
+  {
+    skin: '#b97a4f', shade: '#995d37', top: '#d9402f', legs: '#39404f', shoes: '#f2f2f2', sleeve: '#b97a4f', fist: 8.4,
+    behind(c, look) {
+      if (look !== 'side') for (const s of [-1, 1]) put(c, oval(s * 22, -45, 12, 11), '#b97a4f');
+    },
+    torso(c, look) {
+      put(c, 'M-19 -52L-12 -53Q-10 -42 -20 -38Zm38 0L12 -53Q10 -42 20 -38Z', '#b97a4f', 2.4);
+      if (look !== 'back') put(c, 'M-12 -34q6 5 12 0q6 5 12 0', null, 2.4, '#9c2417');
+      put(c, 'M-22 -22Q0 -15 22 -22', null, 3.4, '#9c2417');
+    },
+    face(c, look) {
+      const x = look === 'side' ? 16 : 0;
+      put(c, `M${x - 5} -69q5 5 10 0`, '#a3673f', 2.6);
+      put(c, `M${x - 9} -57q10 5 19 -4`, null, 3.2);
+      put(c, look === 'side' ? 'M6 -92q8 -15 19 -5' : 'M-24 -88l17 4', null, 5, '#231914');
+      if (look === 'front') {
+        put(c, 'M6 -92q8 -15 19 -5', null, 5, '#231914');
+        put(c, 'M8 -103q8 -6 15 -1', null, 2, '#95593a');
+      }
+    },
+    hair(c, look) {
+      put(c, look === 'side' ? 'M-8 -108q8 -3 15 -1' : 'M-16 -106q7 -5 14 -4', null, 4.4, '#e2b08c');
+      if (look === 'back') put(c, 'M-12 -56q12 4 24 0m-20 5q8 3 16 0', null, 2.2, '#95593a');
+    },
+    eyes: { size: 5.2 },
+    ears: true,
+  },
+  // João Travolto: cabelo penteado para trás, furinho no queixo, olhando para todo lado.
+  {
+    skin: '#efbd96', shade: '#d39a70', top: '#b8792b', legs: '#2f5d62', shoes: '#efe4cd', sleeve: '#cb8a37',
+    torso(c, look) {
+      if (look === 'back') return put(c, 'M0 -36l0 20', null, 2.2, '#865316');
+      put(c, 'M-11 -54L0 -26L11 -54Z', '#58c1c4', 2.4);
+      put(c, 'M-11 -54l-7 11l13 11m16 -22l7 11l-13 11', null, 2.4, '#865316');
+    },
+    face(c, look) {
+      const x = look === 'side' ? 17 : 0;
+      put(c, `M${x - 5} -70q5 5 10 0`, '#dda47a', 2.6);
+      put(c, oval(x, -59, 5, 3.6), '#8f3f38', 2.4);
+      put(c, `M${x} -51l0 3`, null, 2.4);
+      put(c, look === 'side' ? 'M7 -94q8 -5 17 1' : 'M-24 -92q8 -8 17 -3m31 3q-8 -8 -17 -3', null, 4, '#1d1720');
+    },
+    hair(c, look) {
+      const dark = '#1d1720';
+      if (look === 'back') return put(c, 'M-33 -86q0 -32 33 -32q33 0 33 32q4 18 -5 28q-28 8 -56 0q-9 -10 -5 -28Z', dark);
+      if (look === 'side') {
+        put(c, 'M29 -100q-8 -20 -34 -18q-31 3 -30 38q1 20 8 24q9 1 12 -5q-2 -14 5 -22l5 0q4 -14 34 -17Z', dark);
+        return put(c, 'M16 -108q-22 -2 -34 18', null, 2.6, '#584d61');
+      }
+      put(c, 'M-33 -70q-9 -48 33 -48q42 0 33 48l-6 -3q2 -20 -8 -29q-19 -8 -38 0q-10 9 -8 29Z', dark);
+      put(c, 'M-17 -112q-6 4 -9 10m17 -11q-3 3 -4 6m21 -5q7 4 10 10', null, 2.4, '#584d61');
+    },
+    eyes: { size: 6, glance: true },
+    ears: true,
+  },
+  // Ópera Uínfri: cabelo de apresentadora, brincos, vestido coral e um presente na mão.
+  {
+    skin: '#94593a', shade: '#784428', top: '#ff6b57', legs: '#94593a', shoes: '#5b2a86', sleeve: '#ff6b57',
+    behind(c, look) {
+      if (look !== 'back') put(c, look === 'side' ? 'M-20 -112q-28 14 -20 46q5 16 24 12l14 -30Z' : 'M-30 -108q-22 20 -12 46q6 12 18 8l48 0q12 4 18 -8q10 -26 -12 -46Z', '#2a1a1c');
+    },
+    torso(c, look) {
+      put(c, 'M-22 -28Q0 -20 22 -28L30 -9Q0 1 -30 -9Z', '#ff6b57');
+      put(c, 'M-22 -31Q0 -23 22 -31L23 -25Q0 -17 -23 -25Z', '#5b2a86', 2.2);
+      if (look === 'front') for (const x of [-9, -3, 3, 9]) dot(c, x, -51 + (9 - Math.abs(x)) * 0.5, 3, '#fff', 1.4);
     },
     face(c, look) {
       const x = look === 'side' ? 15 : 0;
-      put(c, `M${x - 7} -69q7 6 14 0q-7 -5 -14 0Z`, '#633a22', 2.4);
-      put(c, `M${x - 13} -61q13 -3 26 0q-3 13 -13 13q-10 0 -13 -13Z`, '#fff', 2.6);
-      put(c, `M${x - 12} -56q12 3 24 0`, null, 1.4);
+      put(c, `M${x - 6} -69q6 5 12 0`, '#7f4a2d', 2.6);
+      put(c, `M${x - 14} -62q14 -3 28 0q-3 16 -14 16q-11 0 -14 -16Z`, '#a31f36', 2.6);
+      put(c, `M${x - 11} -61q11 -2 22 0l-2 6q-9 2 -18 0Z`, '#fff', 0);
+      put(c, look === 'side' ? 'M7 -92q8 -6 16 -1' : 'M-24 -91q8 -7 17 -2m31 2q-8 -7 -17 -2', null, 3, '#2a1a1c');
+      if (look === 'front') for (const s of [-34, 34]) put(c, oval(s, -61, 4.5, 6), '#ffcf3a', 2);
+      else put(c, oval(-7, -61, 4.5, 6), '#ffcf3a', 2);
     },
     hair(c, look) {
-      const dark = '#17131f';
-      if (look === 'back') put(c, 'M-34 -82q-4 -35 34 -35q38 0 34 35q-3 14 -12 16q-22 5 -44 0q-9 -2 -12 -16Z', dark);
-      else if (look === 'side') put(c, 'M29 -97q-3 -21 -31 -20q-33 1 -32 34q1 12 9 13l5 -4q0 -12 7 -19l22 -1Z', dark);
-      else put(c, 'M-34 -80q-6 -38 34 -38q40 0 34 38l-5 0q0 -12 -5 -18q-24 -6 -48 0q-5 6 -5 18Z', dark);
-      const x = look === 'side' ? -4 : 0;
-      put(c, `M${x - 14} -112l-4 -18l10 7l8 -12l8 12l10 -7l-4 18q-14 5 -28 0Z`, '#ffcf3a');
-      dot(c, x, -119, 3, '#e5382a', 1.6);
+      const dark = '#2a1a1c';
+      if (look === 'back') return put(c, 'M-28 -108q12 -14 28 -13q16 -1 28 13q22 20 12 46q-7 12 -18 8q-22 6 -44 0q-11 4 -18 -8q-10 -26 12 -46Z', dark);
+      if (look === 'side') {
+        put(c, 'M27 -96q2 -23 -27 -24q-30 0 -36 30q-3 20 8 24q10 0 11 -10q-1 -13 9 -18q20 4 35 -2Z', dark);
+        return put(c, 'M-22 -98q8 -12 20 -13', null, 3, '#5c3b38');
+      }
+      put(c, 'M-34 -74q-14 -47 34 -47q48 0 34 47q-6 -4 -8 -14q-5 -10 -17 -13q-18 9 -34 9q-5 8 -9 18Z', dark);
+      put(c, 'M-22 -106q8 -9 20 -9m-14 14q12 -2 22 -8', null, 2.8, '#5c3b38');
     },
-    eyes: { size: 5.8 },
-    ears: true,
+    eyes: { size: 6.2, lash: true },
   },
 ];
 
 export const lookOf = (dir: number): Look => (dir === 1 ? 'back' : dir === 3 || dir === 0 ? 'front' : 'side');
 
 function eye(c: C, x: number, y: number, art: Art, look: Look, pose: Pose) {
-  const { size, lid, lash } = { size: 5.6, ...art.eyes };
+  const { size, lid, lash, glance } = { size: 5.6, ...art.eyes };
+  const side = glance ? Math.max(-1, Math.min(1, Math.sin(pose.time * 2.2) * 2.4)) * size * 0.4 : look === 'side' ? 1.8 : 0;
   if (pose.mood === 'dizzy') {
     c.beginPath();
     for (let a = 0; a < 11; a += 0.5) c.lineTo(x + Math.cos(a + pose.time * 6) * a * 0.62, y + Math.sin(a + pose.time * 6) * a * 0.62);
@@ -367,22 +367,26 @@ function eye(c: C, x: number, y: number, art: Art, look: Look, pose: Pose) {
   if (pose.mood !== 'win' && (pose.time * 0.37 + art.legs.charCodeAt(2) * 0.13) % 1 < 0.035) return put(c, `M${x - size} ${y}q${size} 4 ${size * 2} 0`, null, 2.6);
   if (pose.mood === 'win') return put(c, `M${x - size} ${y + 2}q${size} -9 ${size * 2} 0`, null, 3.2);
   put(c, oval(x, y, size, size * 1.2), '#fff', 2.2);
-  dot(c, x + (look === 'side' ? 1.8 : 0), y + 1, size * 0.56, INK);
-  dot(c, x + (look === 'side' ? 2.8 : 1.2), y - 1.4, size * 0.2, '#fff');
+  dot(c, x + side, y + 1, size * (size > 8 ? 0.36 : 0.56), INK);
+  dot(c, x + side + 1.1, y - 1.4, size * 0.2, '#fff');
   if (lid) put(c, `M${x - size - 0.6} ${y - 0.5}a${size + 0.6} ${size * 1.25} 0 0 1 ${size * 2 + 1.2} 0Z`, lid, 2);
   if (lash) put(c, `M${x - size} ${y - 3}l-3.5 -3.5m${size * 2 + 3.5} 3.5l3.5 -3.5`, null, 2);
 }
 
-/** Objeto de cena: o meio pedestal do Fredão e o giz do Tio Relativo. */
+/** Objeto de cena: o meio pedestal do Fredão, o sanduíche do Quianu, o presente da Ópera. */
 function prop(c: C, star: number, x: number, y: number) {
   if (star === 1) {
     put(c, `M${x - 1.6} ${y + 14}L${x - 1.6} ${y - 30}l3.2 0L${x + 1.6} ${y + 14}Z`, '#e8edf5', 2);
     put(c, oval(x, y - 34, 5.5, 7), '#2a2438', 2.4);
   }
-  if (star === 5) put(c, `M${x - 1} ${y - 12}l4 0l0 9l-4 0Z`, '#fff', 1.8);
-  if (star === 6) {
-    put(c, `M${x - 1.2} ${y + 8}l0 -24l3 0l0 24Z`, '#c08f4d', 1.8);
-    put(c, `M${x - 2.6} ${y - 16}q-1 -7 3 -11q4 5 2.6 11Z`, '#23b5f5', 1.8);
+  // Sanduíche triangular.
+  if (star === 5) {
+    put(c, `M${x - 11} ${y - 2}L${x + 11} ${y - 2}L${x + 2} ${y - 19}Z`, '#f3d9a4', 2.4);
+    put(c, `M${x - 9} ${y - 6}l18 0`, null, 3, '#58a83c');
+  }
+  if (star === 9) {
+    put(c, `M${x - 9} ${y - 20}l18 0l0 16l-18 0Z`, '#ffcf3a', 2.4);
+    put(c, `M${x} ${y - 20}l0 16m0 -16q-9 -8 -8 0q8 0 8 0q9 -8 8 0q-8 0 -8 0`, null, 2.4, '#5b2a86');
   }
 }
 
@@ -405,7 +409,6 @@ export function drawStar(c: C, star: number, pose: Pose) {
     c.translate(Math.round(x * 2) / 2, Math.round(y * 2) / 2);
     put(c, 'M-6 -22L6 -22L5.5 -5L-5.5 -5Z', art.legs);
     if (star === 0) put(c, 'M-5.6 -9.5L5.6 -9.5L5.5 -4L-5.5 -4Z', '#fff', 2.2);
-    if (star === 7) put(c, 'M-5.8 -14L5.8 -14L5.5 -4L-5.5 -4Z', '#fff', 2.4);
     put(c, look === 'side' ? 'M-7 -6q8 -3 14 1q5 1 4 6l-18 0Z' : 'M-8 0q-1 -8 8 -8q9 0 8 8Z', art.shoes);
     c.restore();
   };
@@ -419,7 +422,9 @@ export function drawStar(c: C, star: number, pose: Pose) {
     let x = look === 'side' ? -s * 14 + 2 : side * 27;
     let y = look === 'side' ? -26 : -25 - s * 5;
     if (win) [x, y] = [side * 33, -74 - Math.abs(Math.sin(pose.time * 8)) * 8];
-    else if (star === 2) [x, y] = look === 'side' ? [16 + s * 7, -36 - side * 3] : [side * 25, -38 - s * 5];
+    // O Travolto pergunta com os braços: cadê?
+    else if (star === 8 && look !== 'side') [x, y] = [side * 34, -33 - s * 5 + Math.sin(pose.time * 2.2) * 2];
+    else if (star === 7 && look !== 'side') x = side * 31;
     [x, y] = [Math.round(x * 2) / 2, Math.round(y * 2) / 2];
     const sx = look === 'side' ? 0 : side * 18;
     c.lineWidth = 14;
@@ -434,7 +439,6 @@ export function drawStar(c: C, star: number, pose: Pose) {
     if (side > 0) prop(c, star, x + (look === 'side' ? 3 : 2), y);
     dot(c, x, y, art.fist ?? 6.6, glove, 3);
     if (star === 0 && side < 0) sparkle(c, x + 1, y - 1, 5 + Math.sin(pose.time * 7) * 2, '#bcd0ff');
-    if (star === 2) put(c, `M${x - 6} ${y + 3}q6 4 12 0`, null, 2, '#0a6d62');
   };
   if (look === 'side') hand(-1);
   if (look === 'back') {

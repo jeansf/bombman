@@ -47,6 +47,16 @@ const block = (c: C, top: string, front: string, r = 7, inset = 1.5) => {
   box(c, inset, -LIFT + inset, T - inset * 2, T - 10, r, top);
 };
 
+/** O cartão em que os itens aparecem. */
+const card = (c: C, bad: boolean) => {
+  box(c, -25, -25, 50, 50, 13, bad ? '#d9b3ff' : '#fff6df', 3.4);
+  c.strokeStyle = bad ? '#7a3fc0' : '#e5382a';
+  c.lineWidth = 2.4;
+  c.beginPath();
+  c.roundRect(-20, -20, 40, 40, 9);
+  c.stroke();
+};
+
 const THEMES: Theme[] = [
   // Anfiteatro: tábuas de palco, caixas de som, cases de turnê.
   {
@@ -322,7 +332,7 @@ export class Renderer {
           say('ploft!', '#ff8f7d');
           break;
         case EV.slip:
-          say('opa!', '#ffe066');
+          say('pegadinha!', '#ffe066');
           break;
         case EV.end:
           if (g.players[b]) for (let k = 0; k < 6; k++) this.burst(Math.random() * W * T, Math.random() * 200, 26, COLORS, 1.1, 240);
@@ -348,7 +358,7 @@ export class Renderer {
     c.translate(PAD, TOP);
 
     this.floorShow(g, t);
-    for (const p of g.peels) this.at(mid(p.cell), 0.5, () => this.peel(c));
+    for (const p of g.peels) this.prank(p, p.owner === me, t);
     if (g.timeStop > 0) this.bubble(g, t);
     this.flames(g, t);
 
@@ -536,12 +546,7 @@ export class Renderer {
       const bob = Math.sin(t * 4 + i) * 2.5;
       this.at({ x: x + 32, y: y + 30 + bob }, 1, () => {
         const bad = g.items[i] === 13;
-        box(c, -25, -25, 50, 50, 13, bad ? '#d9b3ff' : '#fff6df', 3.4);
-        c.strokeStyle = bad ? '#7a3fc0' : '#e5382a';
-        c.lineWidth = 2.4;
-        c.beginPath();
-        c.roundRect(-20, -20, 40, 40, 9);
-        c.stroke();
+        card(c, bad);
         c.scale(0.42, 0.42);
         drawIcon(c, g.items[i]);
       });
@@ -590,6 +595,14 @@ export class Renderer {
       c.lineWidth = 2.4;
       c.strokeStyle = INK;
       c.stroke();
+      if (b.gift) {
+        c.fillStyle = '#ffcf3a';
+        c.beginPath();
+        c.ellipse(-9, -22, 9, 6, 0.5, 0, 7);
+        c.ellipse(9, -22, 9, 6, -0.5, 0, 7);
+        c.fill();
+        c.stroke();
+      }
       if (b.pierce) {
         c.beginPath();
         for (const s of [-1, 1]) { c.moveTo(s * 20, -9); c.lineTo(s * 33, 0); c.lineTo(s * 20, 9); }
@@ -620,26 +633,26 @@ export class Renderer {
     });
   }
 
-  private peel(c: C) {
-    c.fillStyle = 'rgba(20,8,30,.25)';
-    c.beginPath();
-    c.ellipse(0, 26, 40, 12, 0, 0, 7);
-    c.fill();
-    c.beginPath();
-    c.moveTo(-6, -30);
-    c.quadraticCurveTo(-12, 0, -42, 14);
-    c.quadraticCurveTo(-24, 26, -10, 12);
-    c.quadraticCurveTo(-6, 34, 8, 34);
-    c.quadraticCurveTo(12, 24, 9, 10);
-    c.quadraticCurveTo(26, 24, 42, 10);
-    c.quadraticCurveTo(14, -2, 6, -30);
-    c.closePath();
-    c.fillStyle = '#ffe066';
-    c.fill();
-    c.lineWidth = 6;
-    c.lineJoin = 'round';
-    c.strokeStyle = INK;
-    c.stroke();
+  /** O item falso: igual aos de verdade, só um pouco torto. Quem armou vê a marca. */
+  private prank(p: GameView['peels'][number], mine: boolean, t: number) {
+    const c = this.c;
+    const { x, y } = mid(p.cell);
+    this.at({ x, y: y - 2 + Math.sin(t * 4 + p.cell) * 2.5 }, 1, () => {
+      c.rotate(Math.sin(t * 6) * 0.13);
+      card(c, false);
+      c.save();
+      c.scale(0.42, 0.42);
+      drawIcon(c, 1 + (p.cell % 3));
+      c.restore();
+      if (!mine) return;
+      c.strokeStyle = '#e5382a';
+      c.lineWidth = 6;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(-17, -17);
+      c.lineTo(17, 17);
+      c.stroke();
+    });
   }
 
   private player(g: GameView, p: GameView['players'][number], i: number, alive: boolean, mine: boolean, t: number, dt: number) {

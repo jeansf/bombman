@@ -57,13 +57,15 @@ const ODDS: [(u8, u32); 13] = [
 // Astros.
 pub const PASSINHO: u8 = 0;
 pub const AGUDO: u8 = 1;
-pub const GANCHO: u8 = 2;
+pub const VOADORA: u8 = 2;
 pub const REBOLADO: u8 = 3;
-pub const BANANA: u8 = 4;
-pub const RELATIVO: u8 = 5;
-pub const PINCEL: u8 = 6;
-pub const BICICLETA: u8 = 7;
-pub const STARS: u8 = 8;
+pub const PEGADINHA: u8 = 4;
+pub const PAUSA: u8 = 5;
+pub const JAULA: u8 = 6;
+pub const ARREMESSO: u8 = 7;
+pub const PERDIDO: u8 = 8;
+pub const PRESENTE: u8 = 9;
+pub const STARS: u8 = 10;
 
 // O que o comando traz: direção nos 3 primeiros bits, botões depois.
 pub const UP: u8 = 1;
@@ -127,6 +129,8 @@ pub struct Player {
     pub coffee: i16,
     pub dash: i16,
     pub stun: i16,
+    /// Quanto falta para o perdido sumir de onde está.
+    pub lost: i16,
     /// Passos desde que saiu do palco.
     pub gone: i16,
     pub active: u8,
@@ -168,6 +172,8 @@ pub struct Bomb {
     pub pierce: u8,
     pub fly_dir: u8,
     pub portal: u8,
+    /// Presente: não ocupa a conta de bombas de quem deu.
+    pub gift: u8,
 }
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -361,6 +367,14 @@ impl Game {
             self.arrive(i, ev);
             return;
         }
+        if p.lost > 0 {
+            p.lost -= 1;
+            if p.lost == 0 {
+                self.wander(i, ev);
+                return;
+            }
+        }
+        let p = &mut self.players[i];
         if p.stun > 0 {
             self.belt(i, ev);
             self.arrive(i, ev);
@@ -466,6 +480,23 @@ impl Game {
         }
         self.players[i].x = x.rem_euclid(W as i32 * UNIT);
         self.players[i].y = y.rem_euclid(H as i32 * UNIT);
+    }
+
+    /// Some e aparece em qualquer canto livre, até perto de bomba. Só não cai dentro do fogo.
+    fn wander(&mut self, i: usize, ev: &mut Events) {
+        let at = cell(self.players[i].x, self.players[i].y);
+        let spots: Vec<usize> = (0..CELLS)
+            .filter(|&c| c != at && self.free_for_bomb(c) && self.flame[c] == 0 && self.floor[c] < 6 && !is_edge(c))
+            .collect();
+        if spots.is_empty() {
+            return;
+        }
+        let to = spots[self.rng.below(spots.len() as u32) as usize];
+        let p = &mut self.players[i];
+        (p.x, p.y) = mid(to);
+        p.portal = 0;
+        p.dizzy = 60;
+        ev.push([EV_PORTAL, to as i32, i as i32, at as i32]);
     }
 
     fn belt(&mut self, i: usize, ev: &mut Events) {
@@ -593,7 +624,7 @@ impl Game {
     // ---- bombas ----
 
     pub fn placed(&self, i: usize) -> usize {
-        self.bombs.iter().filter(|b| b.on == 1 && b.owner as usize == i).count()
+        self.bombs.iter().filter(|b| b.on == 1 && b.gift == 0 && b.owner as usize == i).count()
     }
 
     fn place(&mut self, i: usize, ev: &mut Events) -> bool {
@@ -711,7 +742,7 @@ impl Game {
         }
     }
 
-    /// Dentro da bolha do Tio Relativo o pavio não queima e ninguém corre.
+    /// Dentro da bolha da pausa o pavio não queima e ninguém corre.
     fn frozen(&self, x: i32, y: i32) -> bool {
         self.time_stop > 0 && (x - self.stop_x).abs().max((y - self.stop_y).abs()) <= 3 * UNIT + UNIT / 2
     }
@@ -850,7 +881,7 @@ impl Game {
                 true
             }
             // Quebra a caixa, arremessa a bomba ou deixa tonto quem estiver na frente.
-            GANCHO => {
+            VOADORA => {
                 if self.tiles[ahead] == CRATE {
                     self.tiles[ahead] = BURNING;
                     self.burn[ahead] = 12;
@@ -877,12 +908,12 @@ impl Game {
                 }
                 true
             }
-            BANANA => {
+            PEGADINHA => {
                 let slot = self.peels.iter().position(|q| q.on == 0).unwrap_or(0);
                 self.peels[slot] = Peel { cell: at as u8, on: 1, owner: i as u8, arm: 1 };
                 true
             }
-            RELATIVO => {
+            PAUSA => {
                 self.time_stop = 210;
                 (self.stop_x, self.stop_y) = mid(at);
                 for j in 0..PLAYERS {
@@ -893,8 +924,8 @@ impl Game {
                 }
                 true
             }
-            // Pinta uma caixa atrás de si.
-            PINCEL => {
+            // Tranca a passagem com uma caixa atrás de si.
+            JAULA => {
                 let behind = next(at, back(d));
                 let spot = [behind, ahead].into_iter().find(|&t| self.free_for_bomb(t) && self.items[t] == 0 && self.floor[t] < 6 && !is_edge(t));
                 match spot {
@@ -903,7 +934,33 @@ impl Game {
                 }
                 true
             }
-            // Chuta uma bomba nova por cima de tudo.
+            // Fica parado olhando para os lados; quem o pegar nessa hora, pegou.
+            PERDIDO => {
+                self.players[i].stun = 70;
+                self.players[i].lost = 70;
+                true
+            }
+            // Uma bomba de presente no pé de cada um dos outros.
+            PRESENTE => {
+                let mut gave = false;
+                for j in 0..PLAYERS {
+                    let q = self.players[j];
+                    let c = cell(q.x, q.y);
+                    if j == i || q.alive == 0 || self.solid(c) || self.bomb_at(c).is_some() || self.floor[c] >= 10 || is_edge(c) {
+                        continue;
+                    }
+                    let Some(b) = self.bombs.iter_mut().find(|b| b.on == 0) else { break };
+                    let (x, y) = mid(c);
+                    *b = Bomb { x, y, on: 1, owner: i as u8, range: 2, fuse: FUSE, gift: 1, ..Default::default() };
+                    ev.push([EV_BOMB, c as i32, i as i32, 0]);
+                    gave = true;
+                }
+                if !gave {
+                    return;
+                }
+                true
+            }
+            // Arremessa uma bomba nova por cima de tudo.
             _ => {
                 if !self.place(i, ev) {
                     return;
@@ -916,8 +973,10 @@ impl Game {
         if used {
             // Números mais fracos sozinhos voltam mais cedo.
             let wait = match p.star {
-                BANANA | PINCEL => 330,
-                BICICLETA => 450,
+                PEGADINHA | JAULA => 270,
+                ARREMESSO => 450,
+                PERDIDO => 660,
+                PRESENTE => 840,
                 _ => COOLDOWN,
             };
             self.players[i].cooldown = if p.coffee > 0 { wait / 2 } else { wait };

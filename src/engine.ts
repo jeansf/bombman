@@ -43,7 +43,7 @@ export async function loadEngine() {
 
 const PLAYER = ['x', 'y', 'active', 'alive', 'star', 'dir', 'walk', 'bombs', 'range', 'speed', 'kick', 'shield', 'remote', 'disco', 'pierce',
   'micoKind', 'dashDir', 'kos', 'portal', 'prev', 'cooldown', 'invuln', 'ghost', 'dizzy', 'slow', 'mico', 'coffee', 'dash', 'stun', 'gone'] as const;
-const BOMB = ['x', 'y', 'on', 'owner', 'fuse', 'fly', 'remote', 'disco', 'pierce'] as const;
+const BOMB = ['x', 'y', 'on', 'owner', 'fuse', 'fly', 'remote', 'disco', 'pierce', 'gift'] as const;
 const TOMATO = ['x', 'y', 'on', 'dir'] as const;
 const PEEL = ['cell', 'on', 'owner'] as const;
 export type PlayerView = Record<(typeof PLAYER)[number], number>;

@@ -2,7 +2,7 @@
 
 Até cinco astros, um palco e pavio curto. Um jogo de bombas em labirinto para jogar com os amigos por um link, ou contra robôs, direto no navegador.
 
-É um jogo original do gênero: nome, personagens, palcos, desenhos, sons e música foram feitos para ele. Alguns astros são caricaturas carinhosas de figuras públicas; ninguém retratado participa do jogo nem o endossa.
+É um jogo original do gênero: nome, personagens, palcos, desenhos, sons e música foram feitos para ele. Os astros são caricaturas carinhosas de figuras públicas; ninguém retratado participa do jogo nem o endossa.
 
 Não há servidor de jogo. A página é estática, os jogadores se ligam uns aos outros por WebRTC ([PeerJS](https://peerjs.com)) e as regras rodam em WebAssembly, escritas em Rust.
 
@@ -38,7 +38,7 @@ No `e2e`, `CHROME=caminho` escolhe o navegador, `REAL=1` usa o serviço público
 
 ## O que há no jogo
 
-- **Oito astros**, cada um com um número próprio: Maiquel Passinho, Fredão Prateado, Dona Marreta, Élvis Topete, Carmem Quitanda, Tio Relativo, Frida Flor e Rei Pelota.
+- **Dez astros**, caricaturas de gente que virou meme, cada um com um número próprio: Maiquel Passinho, Fredão Prateado, Chuque Nórris, Grétchi do GIF, Rique Rolado, Quianu Tristonho, Nicolau Jaula, Duáine Rochedo, João Travolto e Ópera Uínfri.
 - **Seis palcos**, cada um com sua função: Anfiteatro, Passarela (esteiras), Pista de dança (portais), Rinque (gelo), Alçapão (chão que abre) e Turnê sem fim (bordas ligadas).
 - **Treze itens**: os de sempre (mais bombas, alcance, velocidade, chute) e outros, como globo de luz, furadeira, purpurina, troca-troca, paparazzi, café e o mico contagioso.
 - **Plateia**: quem sai da rodada volta pela borda e atira tomates.

@@ -215,7 +215,7 @@ kbd { font: inherit; font-weight: 700; background: #fffaf0; border: 2.5px solid 
   .about { padding: 14px 18px; gap: 6px; }
   .about h2 { font-size: 27px; }
   .about .line { font-size: 17px; }
-  .lineup { order: 0; grid-row: 2; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .lineup { order: 0; grid-row: 2; display: grid; grid-template-columns: repeat(5, 1fr); }
   .home { grid-template-rows: auto auto auto auto auto; }
   .problem { grid-row: auto; }
   .lineup canvas { height: 92px; }
