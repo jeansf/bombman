@@ -88,6 +88,18 @@ fn dangers(g: &Game, me: usize, extra: Option<Threat>) -> [i32; CELLS] {
             map[c] = map[c].min((TRAP_OPEN - (g.tick % TRAP_CYCLE).min(TRAP_OPEN)) as i32);
         }
     }
+    // O trilho à frente do carrinho em movimento.
+    if g.cart.on == 1 && g.cart.left > 0 && !g.riding(me) {
+        let (mut at, mut d) = (g.cart.cell as usize, g.cart.dir);
+        for k in 0..=g.cart.left as i32 {
+            map[at] = map[at].min(((k * UNIT - g.cart.off as i32) / 38 - 4).max(0));
+            at = next(at, d);
+            d = maps::rail_turn(&g.tiles, &g.floor, at, d);
+            if d == 0 {
+                break;
+            }
+        }
+    }
     if g.limit > 0 && g.tick + 300 > g.limit {
         let wait = g.limit.saturating_sub(g.tick) as i32;
         for k in 0..34 {
@@ -164,6 +176,18 @@ pub fn think(g: &Game, me: usize, level: u8, rng: &mut Rng) -> u8 {
     let gap = |a: usize, b: usize| ((a % W) as i32 - (b % W) as i32).abs() + ((a / W) as i32 - (b / W) as i32).abs();
     let close = foes.iter().map(|&j| gap(at, spot(j))).min().unwrap_or(99);
     let ready = p.cooldown == 0;
+    if g.riding(me) {
+        // Pula se houver fogo logo à frente; de vez em quando larga uma bomba pelo caminho.
+        let (mut c, mut d) = (at, p.dir);
+        for _ in 0..3 {
+            if g.flame[c] > 0 || danger[c] < 24 {
+                return if level > 0 { SHOW } else { 0 };
+            }
+            c = next(c, d);
+            d = maps::rail_turn(&g.tiles, &g.floor, c, d);
+        }
+        return if rng.below(70) == 0 && g.cart.left > 12 { BOMB } else { 0 };
+    }
     // Tonto, o nível mais alto se corrige sozinho.
     let steer = |d: u8| if level >= 2 && d > 0 && (p.dizzy > 0 || (p.mico > 0 && p.mico_kind == 1)) { back(d) } else { d };
 
@@ -254,6 +278,9 @@ pub fn think(g: &Game, me: usize, level: u8, rng: &mut Rng) -> u8 {
             MICO => -40,
             _ => 60,
         };
+        if g.floor[c] == maps::RAIL {
+            score += if g.cart.left == 0 && c == g.cart.cell as usize && g.cart.wait < 60 { 70 } else { -6 };
+        }
         score += worth(c).min(50);
         // Persegue um pouco, mais no fim da rodada.
         if let Some(near) = foes.iter().map(|&j| gap(c, spot(j))).min() {

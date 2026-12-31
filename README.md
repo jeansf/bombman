@@ -39,8 +39,10 @@ No `e2e`, `CHROME=caminho` escolhe o navegador, `REAL=1` usa o serviço público
 ## O que há no jogo
 
 - **Dez astros**, caricaturas de gente que virou meme, cada um com um número próprio: Maiquel Passinho, Fredão Prateado, Chuque Nórris, Grétchi do GIF, Rique Rolado, Quianu Tristonho, Nicolau Jaula, Duáine Rochedo, João Travolto e Ópera Uínfri.
-- **Seis palcos**, cada um com sua função: Anfiteatro, Passarela (esteiras), Pista de dança (portais), Rinque (gelo), Alçapão (chão que abre) e Turnê sem fim (bordas ligadas).
-- **Treze itens**: os de sempre (mais bombas, alcance, velocidade, chute) e outros, como globo de luz, furadeira, purpurina, troca-troca, paparazzi, café e o mico contagioso.
+- **Oito palcos**: Clássico (pilares e tijolos, sem nada no chão), Anfiteatro, Passarela (esteiras), Pista de dança (portais), Rinque (gelo), Alçapão (chão que abre), Turnê sem fim (bordas ligadas) e Mina (trilho com carrinho).
+- **Carrinho da mina**: quem sobe dá uma volta no trilho e atropela quem estiver nele. Dá para largar bombas no caminho e pular fora com o botão do número. O fogo ainda derruba quem dirige.
+- **Fogo dourado**: só no Clássico, leva o alcance ao máximo, de ponta a ponta do palco.
+- **Catorze itens**: os de sempre (mais bombas, alcance, velocidade, chute) e outros, como globo de luz, furadeira, purpurina, troca-troca, paparazzi, café e o mico contagioso.
 - **Plateia**: quem sai da rodada volta pela borda e atira tomates.
 - **Fim do tempo**: quando o tempo acaba, os refletores caem da borda para o centro.
 

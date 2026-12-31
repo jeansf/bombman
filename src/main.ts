@@ -1,8 +1,8 @@
 import '@fontsource-variable/fredoka';
 import '@fontsource/lilita-one';
 import './style.css';
-import { COLORS, ITEMS, LEVELS, MAPS, STARS } from './data.ts';
-import { EV, KEY, loadEngine, type Event, type GameView } from './engine.ts';
+import { COLORS, ITEMS, LEVELS, MAP_ORDER, MAPS, STARS } from './data.ts';
+import { EV, KEY, loadEngine, type Event, type GameView, FULL } from './engine.ts';
 import { iconUrl } from './icons.ts';
 import { Input } from './input.ts';
 import { clock, Match } from './match.ts';
@@ -250,7 +250,7 @@ function lobby() {
       }, starEl(i, 'head')))),
       mine && h('p', {}, h('b', {}, `${STARS[mine.star].name}. ${STARS[mine.star].show}: `), STARS[mine.star].does)),
     h('section', { class: 'options' },
-      choice('Palco', r.options.map, [[-1, 'Sorteado'], ...MAPS.map((m, i) => [i, m.name] as [number, string])], (map) => set({ map })),
+      choice('Palco', r.options.map, [[-1, 'Sorteado'], ...MAP_ORDER.map((i) => [i, MAPS[i].name] as [number, string])], (map) => set({ map })),
       r.options.map >= 0 && h('p', {}, MAPS[r.options.map].does),
       choice('Vitórias para levar o festival', r.options.goal, [[1, '1'], [2, '2'], [3, '3'], [5, '5']], (goal) => set({ goal })),
       choice('Duração da rodada', r.options.time, [[60, '1 min'], [120, '2 min'], [180, '3 min']], (time) => set({ time })),
@@ -326,17 +326,20 @@ class Hud {
     });
     const p = g.players[me];
     if (!p) return;
-    this.show.classList.toggle('wait', p.cooldown > 0);
+    const riding = g.cart.rider === me + 1;
+    this.show.classList.toggle('wait', p.cooldown > 0 && !riding);
+    const label = riding ? 'Pular' : 'Número';
+    if (this.show.textContent !== label) this.show.textContent = label;
     this.boom.hidden = !g.bombs.some((b) => b.remote && b.owner === me);
     const rows: [number, string][] = !p.active || !p.alive ? [] : [
-      [1, String(p.bombs)], [2, String(p.range)], [3, String(p.speed + 1)], [4, p.kick ? '' : '-'], [5, p.shield ? '' : '-'], [6, p.remote ? String(p.remote) : '-'],
+      [1, String(p.bombs)], p.range >= FULL ? [14, 'máx.'] : [2, String(p.range)], [3, String(p.speed + 1)], [4, p.kick ? '' : '-'], [5, p.shield ? '' : '-'], [6, p.remote ? String(p.remote) : '-'],
       [7, p.disco ? String(p.disco) : '-'], [8, p.pierce ? String(p.pierce) : '-'], [9, p.ghost ? `${Math.ceil(p.ghost / 60)}s` : '-'], [12, p.coffee ? `${Math.ceil(p.coffee / 60)}s` : '-'], [13, p.mico ? `${Math.ceil(p.mico / 60)}s` : '-']];
     const text = !p.active ? 'Você entra na próxima rodada.' : !p.alive ? (g.players[me].gone > 60 ? 'Você está na plateia: ande pela borda e atire tomates com o botão da bomba.' : '') : '';
-    const key = JSON.stringify([rows, text]);
+    const key = JSON.stringify([rows, text, riding]);
     if (key === this.last) return;
     this.last = key;
     this.stats.replaceChildren(...rows.filter(([, n]) => n !== '-').map(([item, n]) => h('span', { title: ITEMS[item].name }, h('img', { src: iconUrl(item), alt: ITEMS[item].name }), n)),
-      text ? h('p', {}, text) : '', p.alive && p.active ? h('p', { class: 'keys' }, h('kbd', {}, 'Espaço'), 'bomba', h('kbd', {}, 'Shift'), STARS[p.star].show.toLowerCase(), p.remote || !this.boom.hidden ? h('kbd', {}, 'Q') : null, p.remote || !this.boom.hidden ? 'estourar' : null) : '');
+      text ? h('p', {}, text) : '', p.alive && p.active ? h('p', { class: 'keys' }, h('kbd', {}, 'Espaço'), 'bomba', h('kbd', {}, 'Shift'), riding ? 'pular do carrinho' : STARS[p.star].show.toLowerCase(), p.remote || !this.boom.hidden ? h('kbd', {}, 'Q') : null, p.remote || !this.boom.hidden ? 'estourar' : null) : '');
   }
 }
 
@@ -424,7 +427,7 @@ function howTo() {
     h('h3', {}, 'Números dos astros'),
     h('ul', { class: 'items' }, ...STARS.map((s, i) => h('li', {}, starEl(i, 'head'), h('div', {}, h('b', {}, `${s.name}: ${s.show.toLowerCase()}`), h('span', {}, s.does))))),
     h('h3', {}, 'Palcos'),
-    h('ul', { class: 'maps' }, ...MAPS.map((m) => h('li', {}, h('b', {}, `${m.name}. `), m.does)))));
+    h('ul', { class: 'maps' }, ...MAP_ORDER.map((i) => h('li', {}, h('b', {}, `${MAPS[i].name}. `), MAPS[i].does)))));
 }
 
 // ---- gráficos ----

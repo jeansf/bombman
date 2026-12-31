@@ -7,9 +7,9 @@ pub mod maps;
 
 use game::*;
 
-const HEAD: usize = 12;
+const HEAD: usize = 20;
 const PER_PLAYER: usize = 30;
-const PER_BOMB: usize = 10;
+const PER_BOMB: usize = 11;
 const PER_TOMATO: usize = 4;
 const PER_PEEL: usize = 3;
 const GRIDS: usize = 6;
@@ -115,6 +115,10 @@ fn write_view(g: &Game, out: &mut [i32; VIEW]) {
         g.time_stop as i32, g.stop_x, g.stop_y, g.rng.0 as i32, g.audience as i32] {
         put(v);
     }
+    let (c, (x, y)) = (&g.cart, g.cart.place());
+    for v in [x, y, c.on as i32, c.dir as i32, c.rider as i32, c.left as i32, c.wait as i32, c.speed as i32] {
+        put(v);
+    }
     for p in &g.players {
         let small = [p.active, p.alive, p.star, p.dir, p.walk, p.bombs, p.range, p.speed, p.kick, p.shield, p.remote, p.disco,
             p.pierce, p.mico_kind, p.dash_dir, p.kos, p.portal, p.prev].map(i32::from);
@@ -124,7 +128,7 @@ fn write_view(g: &Game, out: &mut [i32; VIEW]) {
         small.into_iter().chain(timers).for_each(&mut put);
     }
     for b in &g.bombs {
-        for v in [b.x, b.y, b.on as i32, b.owner as i32, b.fuse as i32, b.fly as i32, b.remote as i32, b.disco as i32, b.pierce as i32, b.gift as i32] {
+        for v in [b.x, b.y, b.on as i32, b.owner as i32, b.fuse as i32, b.fly as i32, b.remote as i32, b.disco as i32, b.pierce as i32, b.gift as i32, b.range as i32] {
             put(v);
         }
     }
@@ -177,7 +181,8 @@ mod tests {
         for map in 0..maps::MAPS as u8 {
             let g = Game::new(3, map, &[0; 5], 0, true);
             let mut seen = [false; CELLS];
-            let start = maps::SPAWNS[4].1 as usize * W + maps::SPAWNS[4].0 as usize;
+            let (x, y) = maps::spawn(map, 4);
+            let start = y as usize * W + x as usize;
             let mut todo = vec![start];
             while let Some(c) = todo.pop() {
                 if !seen[c] && g.tiles[c] != WALL {
@@ -194,7 +199,7 @@ mod tests {
                     assert_eq!(maps::partner(&g.floor, to), Some(c));
                 }
             }
-            for (x, y) in maps::SPAWNS {
+            for (x, y) in (0..5).map(|k| maps::spawn(map, k)) {
                 let c = y as usize * W + x as usize;
                 let corner = (1..=4).any(|d| g.tiles[next(c, d)] == FREE && (1..=4).any(|e| e != d && e != back(d) && g.tiles[next(next(c, d), e)] == FREE))
                     || (1..=4).any(|d| g.tiles[next(c, d)] == FREE) && (1..=4).filter(|&d| g.tiles[next(c, d)] == FREE).count() >= 2;
@@ -343,6 +348,101 @@ mod tests {
         x == 0 || y == 0 || x == W - 1 || y == H - 1
     }
 
+    #[test]
+    fn fogo_dourado_so_no_classico() {
+        let mut g = arena(&[0, 1, 2]);
+        g.players[0].invuln = 1000;
+        g.items[W + 1] = DOURADO;
+        run(&mut g, 0, 0, 1);
+        assert_eq!(g.players[0].range, FULL);
+        g.items[W + 1] = PIMENTA;
+        run(&mut g, 0, 0, 1);
+        assert_eq!(g.players[0].range, FULL, "pimenta não encolhe o fogo");
+        run(&mut g, 0, BOMB, 1);
+        run(&mut g, 0, 0, FUSE as usize);
+        assert!(g.flame[W + 14] > 0 && g.flame_dirs[W + 14] & 32 > 0, "vai até a outra ponta");
+        let mut seen = [false; 2];
+        for (k, map) in [maps::CLASSICO, maps::ANFITEATRO].into_iter().enumerate() {
+            for seed in 1..60 {
+                let mut g = Game::new(seed, map, &[0, 1], 0, true);
+                g.phase = 1;
+                for c in 0..CELLS {
+                    if g.tiles[c] == CRATE {
+                        (g.tiles[c], g.burn[c]) = (BURNING, 1);
+                    }
+                }
+                run(&mut g, 0, 0, 1);
+                seen[k] |= g.items.contains(&DOURADO);
+            }
+        }
+        assert_eq!(seen, [true, false]);
+    }
+
+    fn mina() -> Game {
+        let mut g = Game::new(4, maps::MINA, &[0, 1, 2], 0, true);
+        g.tiles.iter_mut().for_each(|t| if *t == CRATE { *t = FREE });
+        g.phase = 1;
+        (g.cart.cell, g.cart.wait) = ((4 * W + 8) as u8, 0);
+        g.players[0].dir = RIGHT;
+        (g.players[0].x, g.players[0].y) = mid(4 * W + 8);
+        g
+    }
+
+    #[test]
+    fn carrinho_da_a_volta_e_atropela() {
+        let rails = (0..CELLS).filter(|&c| mina().floor[c] == maps::RAIL).count();
+        let mut g = mina();
+        // Um no trilho, outro ao lado dele.
+        (g.players[1].x, g.players[1].y) = mid(10 * W + 8 - 5);
+        (g.players[2].x, g.players[2].y) = mid(5 * W + 13);
+        let ev = run(&mut g, 0, 0, 40);
+        assert!(ev.iter().any(|e| e[0] == EV_CART) && g.riding(0));
+        let ev = run(&mut g, 0, 0, 400);
+        assert_eq!(rails, 48, "a volta tem o tamanho do trilho");
+        assert_eq!((g.cart.left, g.cart.rider, g.cart.cell as usize), (0, 0, 4 * W + 8));
+        assert_eq!(at(&g, 0), (8, 4), "desce onde subiu");
+        assert_eq!([0, 1, 2].map(|i| g.players[i].alive), [1, 0, 1]);
+        assert!(ev.iter().any(|e| e[0] == EV_OUT && e[2] == 1 && e[3] == 0));
+        assert_eq!(g.players[0].kos, 1);
+        assert!(g.cart.wait > 0, "descansa antes de levar outro");
+    }
+
+    #[test]
+    fn carrinho_bomba_salto_e_fogo() {
+        // Larga bomba no caminho, para trás.
+        let mut g = mina();
+        run(&mut g, 0, 0, 60);
+        run(&mut g, 0, BOMB, 1);
+        assert_eq!(g.floor[cell(g.bombs[0].x, g.bombs[0].y)], maps::RAIL);
+        assert!(g.riding(0));
+        // Bomba na frente voa para fora do trilho.
+        let mut g = mina();
+        let b = 4 * W + 11;
+        let (x, y) = mid(b);
+        g.bombs[0] = Bomb { x, y, on: 1, owner: 1, range: 1, remote: 1, fuse: 900, ..Default::default() };
+        run(&mut g, 0, 0, 90);
+        assert!(g.bombs[0].on == 1 && g.floor[cell(g.bombs[0].x, g.bombs[0].y)] != maps::RAIL);
+        // Pula fora e sai do trilho; o carrinho segue vazio.
+        let mut g = mina();
+        run(&mut g, 0, 0, 12);
+        run(&mut g, 0, SHOW, 1);
+        run(&mut g, 0, 0, 12);
+        assert!(!g.riding(0) && g.cart.left > 0 && g.players[0].alive == 1);
+        let (x, y) = at(&g, 0);
+        assert_ne!(g.floor[y * W + x], maps::RAIL);
+        // O fogo derruba quem dirige.
+        let mut g = mina();
+        run(&mut g, 0, 0, 20);
+        g.flame = [20; CELLS];
+        run(&mut g, 0, 0, 2);
+        assert!(g.players[0].alive == 0 && g.cart.rider == 0);
+        // Refletor caído no trilho para o carrinho.
+        let mut g = mina();
+        g.tiles[4 * W + 11] = FALLEN;
+        run(&mut g, 0, 0, 100);
+        assert_eq!((g.cart.left, g.cart.cell as usize), (0, 4 * W + 10));
+    }
+
     fn bots(seed: u32, map: u8, stars: &[u8], level: u8) -> (Game, u32, u32) {
         let mut g = Game::new(seed, map, stars, 120 * 60, true);
         let mut rng = Rng(seed);
@@ -382,6 +482,26 @@ mod tests {
         }
     }
 
+    #[test]
+    fn robos_usam_o_carrinho() {
+        let (mut rides, mut runs) = (0, 0);
+        for seed in 1..=20 {
+            let mut g = Game::new(seed * 131, maps::MINA, &[0, 1, 2, 3, 4], 120 * 60, true);
+            let mut rng = Rng(seed);
+            let mut ev = Vec::new();
+            while g.phase != 2 {
+                let input = std::array::from_fn(|i| bot::think(&g, i, 2, &mut rng));
+                let was = g.players.map(|p| cell(p.x, p.y));
+                ev.clear();
+                g.step(&input, &mut ev);
+                rides += ev.iter().filter(|e| e[0] == EV_CART).count();
+                runs += ev.iter().filter(|e| e[0] == EV_OUT && g.flame[was[e[2] as usize]] == 0 && g.flame[e[1] as usize] == 0).count();
+            }
+        }
+        println!("mina: {rides} corridas e {runs} saídas sem fogo em 20 rodadas");
+        assert!(rides > 20);
+    }
+
     /// `npm run balanco`
     #[test]
     #[ignore]
@@ -390,7 +510,7 @@ mod tests {
         let mut played = [0u32; STARS as usize];
         for seed in 0..480u32 {
             let stars: [u8; 5] = std::array::from_fn(|i| ((seed + i as u32 * (1 + seed / 8 % 2 * 2)) % STARS as u32) as u8);
-            let (g, _, _) = bots(seed * 31 + 7, (seed % 6) as u8, &stars, 2);
+            let (g, _, _) = bots(seed * 31 + 7, (seed % maps::MAPS as u32) as u8, &stars, 2);
             stars.iter().for_each(|&s| played[s as usize] += 1);
             if g.winner < 5 {
                 wins[stars[g.winner as usize] as usize] += 1;

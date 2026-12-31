@@ -103,6 +103,11 @@ export function playEvents(list: Event[], me: number) {
       case EV.splat: hiss(master, t, 0.2, 1300, 0.5); break;
       case EV.slip: tone(master, t, 500, 1500, 0.28, 'triangle', 0.2); break;
       case EV.go: run([392, 523, 784], 'square', 0.09, 0.14); break;
+      case EV.cart:
+        // Sino da partida e o bate-bate das emendas do trilho.
+        run([988, 1319, 988, 1319], 'triangle', 0.08, 0.2);
+        for (let i = 0; i < 20; i++) for (const d of [0, 0.07]) hiss(master, t + 0.35 + i * 0.24 + d, 0.05, 1500, 0.22, 'bandpass');
+        break;
       case EV.last: run([660, 440, 660, 440, 660], 'square', 0.12, 0.13); break;
       case EV.end: run([523, 659, 784, 1047, 784, 1047], 'square', 0.1, 0.13); break;
     }
@@ -122,6 +127,8 @@ const BANDS = [
   { root: 50, bpm: 108, chords: [0, 7, 9, 5], minor: false },
   { root: 41, bpm: 112, chords: [0, 8, 5, 7], minor: true },
   { root: 47, bpm: 132, chords: [0, 5, 10, 5], minor: false },
+  { root: 48, bpm: 120, chords: [0, 5, 7, 5], minor: false },
+  { root: 45, bpm: 136, chords: [0, 3, 5, 7], minor: true },
 ];
 const BASS = [0, null, 0, 12, null, 0, 7, null, 0, null, 12, 0, null, 7, 10, null];
 const LEAD = [

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ball, Crowd, dice, Model, ring, rounded, tube, type V3 } from './kit.ts';
 
 /** O que há em volta do tablado: árvores, balões, barracas e a plateia, que pula e vibra com as explosões. */
-export type Place3D = 'campo' | 'doces' | 'neon' | 'neve' | 'parque' | 'praia';
+export type Place3D = 'campo' | 'doces' | 'neon' | 'neve' | 'parque' | 'praia' | 'mina';
 
 const PI2 = Math.PI / 2;
 const puffs = (m: Model, color: string, light: string, list: [number, number, number, number][]) => {
@@ -91,6 +91,28 @@ const fan = (body: string, light: string) => {
   return m.add('paint', '#232057', ball(0.08, 8), { at: [0, 0.46, 0.35], size: [1.1, 0.8, 0.3] });
 };
 
+const rock = (color: string, light: string) => {
+  const m = new Model();
+  for (const [x, y, z, r, k] of [[0, 0.5, 0, 0.85, color], [-0.7, 0.28, 0.2, 0.52, light], [0.68, 0.3, 0.15, 0.56, light], [0.1, 1.05, -0.1, 0.5, light]] as const) m.add('paint', k, new THREE.IcosahedronGeometry(r, 1), { at: [x, y, z], turn: [r * 3, r * 5, 0] });
+  return m;
+};
+const crystals = (color: string, light: string) => {
+  const m = new Model().add('paint', '#5b62b8', new THREE.IcosahedronGeometry(0.5, 1), { at: [0, 0.05, 0], size: [1.3, 0.6, 1] });
+  for (const [x, z, h, a] of [[0, 0, 1.5, 0], [-0.32, 0.1, 1, 0.35], [0.34, 0.08, 1.1, -0.32], [0.1, 0.3, 0.75, -0.1]]) {
+    m.add('gloss', color, tube(0.2, h, 6, 0.24), { at: [x + a * -h * 0.5, h / 2, z], turn: [0, 0, a] }).add('gloss', light, new THREE.ConeGeometry(0.24, 0.34, 6), { at: [x - Math.sin(a) * h * 1.13, Math.cos(a) * h * 0.5 + h / 2 + 0.17, z], turn: [0, 0, a] });
+  }
+  return m;
+};
+const mushroom = (cap: string) => {
+  const m = new Model().add('paint', '#fff0dc', tube(0.2, 0.7, 12, 0.15), { at: [0, 0.35, 0] }).add('gloss', cap, new THREE.SphereGeometry(0.6, 20, 10, 0, Math.PI * 2, 0, PI2), { at: [0, 0.62, 0], size: [1, 0.85, 1] });
+  return m.many('paint', '#ffffff', ball(0.11, 10), ([[0, 1.1, 0.12], [-0.34, 0.9, 0.24], [0.32, 0.92, 0.26], [0.02, 0.86, 0.47]] as V3[]).map((at) => ({ at, size: [1, 0.6, 1] as V3 })));
+};
+const gold = () => {
+  const m = new Model();
+  for (const [x, y, z, r] of [[0, 0.2, 0, 0.3], [-0.34, 0.14, 0.1, 0.22], [0.33, 0.15, 0.08, 0.24], [0.05, 0.42, 0, 0.2], [0.1, 0.13, 0.32, 0.18]]) m.add('gloss', y > 0.3 ? '#fff08a' : '#ffc21f', new THREE.IcosahedronGeometry(r, 0), { at: [x, y, z], turn: [x * 9, y * 9, 0] });
+  return m;
+};
+
 interface Kind { model: Model; n: number; size: [number, number]; /** Raio que ocupa. */ room: number; low?: boolean }
 const PLACES: Record<Place3D, () => Kind[]> = {
   campo: () => [
@@ -111,6 +133,9 @@ const PLACES: Record<Place3D, () => Kind[]> = {
   praia: () => [
     { model: palm(), n: 9, size: [1, 1.4], room: 1.5 }, { model: parasol('#ff4f6b', '#ffffff'), n: 4, size: [0.9, 1.1], room: 1.4 }, { model: parasol('#2fb4ff', '#fff3a8'), n: 3, size: [0.9, 1.1], room: 1.4 },
     { model: beachBall(), n: 5, size: [0.8, 1.2], room: 0.8, low: true }, { model: bush('#45cc74', '#8aeca0', '#ff6fb5'), n: 8, size: [0.7, 1], room: 0.8, low: true }],
+  mina: () => [
+    { model: rock('#5b62b8', '#7480d8'), n: 8, size: [1, 1.5], room: 1.5 }, { model: crystals('#ff6fc4', '#ffc4ea'), n: 5, size: [0.9, 1.4], room: 1.1 }, { model: crystals('#2fe0e8', '#c4fbff'), n: 5, size: [0.9, 1.4], room: 1.1 },
+    { model: mushroom('#ff5a5f'), n: 5, size: [0.8, 1.3], room: 1 }, { model: gold(), n: 9, size: [0.8, 1.2], room: 0.7, low: true }, { model: rock('#6a74cc', '#8a96ea'), n: 6, size: [0.35, 0.5], room: 0.7, low: true }],
 };
 const FANS: [string, string][] = [['#ff5f7e', '#ffc1cc'], ['#33b8ff', '#bfe8ff'], ['#ffc42e', '#fff0b8'], ['#5fd84f', '#d3f7c4'], ['#b57aff', '#e6d2ff']];
 

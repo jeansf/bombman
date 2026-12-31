@@ -1,7 +1,7 @@
 //! As regras. Só inteiros e nenhum relógio: com a mesma semente e os mesmos comandos, a partida é
 //! idêntica em qualquer navegador. O estado é um bloco simples de memória, que se copia de uma vez.
 
-use crate::maps::{self, SPAWNS};
+use crate::maps;
 
 pub const W: usize = 17;
 pub const H: usize = 13;
@@ -48,6 +48,16 @@ pub const TROCA: u8 = 10;
 pub const FLASH: u8 = 11;
 pub const CAFE: u8 = 12;
 pub const MICO: u8 = 13;
+pub const DOURADO: u8 = 14;
+/// Alcance do fogo dourado: atravessa o palco de ponta a ponta.
+pub const FULL: u8 = 16;
+/// Peso do fogo dourado no sorteio do clássico; nos outros palcos ele não aparece.
+const GOLD_ODDS: u32 = 7;
+
+/// O carrinho dá uma volta e descansa.
+const LAP: u8 = 48;
+const CART_SPEED: i16 = 38;
+const CART_REST: i16 = 420;
 /// Peso de cada item no sorteio.
 const ODDS: [(u8, u32); 13] = [
     (PAVIO, 20), (PIMENTA, 20), (PATINS, 14), (CHUTEIRA, 7), (COLETE, 5), (CONTROLE, 5), (GLOBO, 7),
@@ -96,6 +106,7 @@ pub const EV_END: i32 = 12;
 pub const EV_GO: i32 = 13;
 pub const EV_SLIP: i32 = 14;
 pub const EV_LAST: i32 = 15;
+pub const EV_CART: i32 = 16;
 pub type Events = Vec<[i32; 4]>;
 
 #[repr(C)]
@@ -194,6 +205,33 @@ pub struct Peel {
     pub arm: u8,
 }
 
+/// O carrinho da mina. Quem sobe dá uma volta no trilho e atropela quem estiver nele.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Cart {
+    /// Quanto já andou da casa em que está para a próxima.
+    pub off: i16,
+    /// Espera até aceitar alguém de novo.
+    pub wait: i16,
+    pub cell: u8,
+    pub dir: u8,
+    /// Casas que faltam nesta corrida; 0 é parado.
+    pub left: u8,
+    /// Quem dirige, mais um.
+    pub rider: u8,
+    /// Quem deu a partida, para a conta de eliminações.
+    pub by: u8,
+    pub speed: u8,
+    pub on: u8,
+    pub pad: u8,
+}
+impl Cart {
+    pub fn place(&self) -> (i32, i32) {
+        let ((x, y), (dx, dy)) = (mid(self.cell as usize), DIRS[self.dir as usize]);
+        (x + dx * self.off as i32, y + dy * self.off as i32)
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Game {
@@ -215,11 +253,12 @@ pub struct Game {
     pub bombs: [Bomb; BOMBS],
     pub tomatoes: [Tomato; TOMATOES],
     pub peels: [Peel; PEELS],
+    pub cart: Cart,
     pub tiles: [Tile; CELLS],
     pub floor: [Floor; CELLS],
     pub items: [u8; CELLS],
     pub flame: [u8; CELLS],
-    /// Para onde o fogo continua: bits cima, direita, baixo, esquerda; 16 é diagonal.
+    /// Para onde o fogo continua: bits cima, direita, baixo, esquerda; 16 é diagonal; 32 é dourado.
     pub flame_dirs: [u8; CELLS],
     pub flame_by: [u8; CELLS],
     pub burn: [u8; CELLS],
@@ -271,10 +310,17 @@ impl Game {
             tick: 0, rng, limit, fallen: 0, ending: 0, phase: 0, winner: 255, map, audience: audience as u8,
             time_stop: 0, stop_x: 0, stop_y: 0,
             players: Default::default(), bombs: [Default::default(); BOMBS], tomatoes: Default::default(),
-            peels: Default::default(), tiles: [0; CELLS], floor: [0; CELLS], items: [0; CELLS], flame: [0; CELLS],
+            peels: Default::default(), cart: Default::default(), tiles: [0; CELLS], floor: [0; CELLS], items: [0; CELLS], flame: [0; CELLS],
             flame_dirs: [0; CELLS], flame_by: [0; CELLS], burn: [0; CELLS], pad: [0],
         };
         maps::build(map, &mut rng, &mut g.tiles, &mut g.floor);
+        // O carrinho começa num ponto qualquer do trilho e espera todos saírem do canto.
+        let rails: Vec<usize> = (0..CELLS).filter(|&c| g.floor[c] == maps::RAIL).collect();
+        if !rails.is_empty() {
+            let at = rails[rng.below(rails.len() as u32) as usize];
+            let dir = (1..=4).find(|&d| g.floor[next(at, d)] == maps::RAIL).unwrap_or(0);
+            g.cart = Cart { cell: at as u8, dir, wait: 240, on: 1, ..Default::default() };
+        }
         // Os lugares são sorteados: ninguém fica sempre no centro.
         let mut spots = [0usize, 1, 2, 3, 4];
         let used = stars.len().min(PLAYERS);
@@ -284,7 +330,7 @@ impl Game {
         }
         g.rng = rng;
         for (i, &star) in stars.iter().take(PLAYERS).enumerate() {
-            let (x, y) = SPAWNS[spots[i]];
+            let (x, y) = maps::spawn(map, spots[i]);
             g.players[i] = Player {
                 x: x * UNIT + UNIT / 2, y: y * UNIT + UNIT / 2,
                 active: 1, alive: 1, star: star % STARS, dir: DOWN, bombs: 1, range: 2,
@@ -337,6 +383,7 @@ impl Game {
                 self.heckle(i, raw & 7, press, ev);
             }
         }
+        self.move_cart(ev);
         self.contagion();
         self.move_bombs(ev);
         self.fuses(ev);
@@ -360,6 +407,10 @@ impl Game {
             *t = (*t - 1).max(0);
         }
         p.walk = 0;
+        if self.riding(i) {
+            return self.drive(i, dir, press, ev);
+        }
+        let p = &mut self.players[i];
         if p.dash > 0 {
             p.dash -= 1;
             let d = p.dash_dir;
@@ -413,10 +464,137 @@ impl Game {
             self.show(i, ev);
         }
         if press & DETONATE > 0 {
-            for b in self.bombs.iter_mut() {
-                if b.on == 1 && b.remote == 1 && b.owner as usize == i && b.fly == 0 {
-                    b.fuse = 1;
+            self.detonate(i);
+        }
+    }
+
+    // ---- o carrinho da mina ----
+
+    pub fn riding(&self, i: usize) -> bool {
+        self.cart.rider as usize == i + 1
+    }
+
+    /// Em cima do carrinho: a bomba fica no trilho para trás, e o botão do número pula fora.
+    fn drive(&mut self, i: usize, dir: u8, press: u8, ev: &mut Events) {
+        let p = &mut self.players[i];
+        (p.dash, p.stun, p.lost) = (0, 0, 0);
+        if press & BOMB > 0 {
+            self.place(i, ev);
+        }
+        if press & DETONATE > 0 {
+            self.detonate(i);
+        }
+        if press & SHOW > 0 {
+            let at = cell(self.players[i].x, self.players[i].y);
+            let clear = |g: &Game, d: u8| !g.blocks(i, next(at, d)) && g.floor[next(at, d)] != maps::RAIL;
+            let way = if dir > 0 && clear(self, dir) { Some(dir) } else { (1..=4).find(|&d| clear(self, d)) };
+            self.cart.rider = 0;
+            let p = &mut self.players[i];
+            p.invuln = p.invuln.max(50);
+            if let Some(d) = way {
+                p.dir = d;
+                p.dash = 7;
+                p.dash_dir = d;
+            }
+        }
+    }
+
+    fn move_cart(&mut self, ev: &mut Events) {
+        if self.cart.on == 0 {
+            return;
+        }
+        if self.tiles[self.cart.cell as usize] != FREE {
+            self.cart = Cart::default();
+            return;
+        }
+        if self.cart.rider > 0 && self.players[self.cart.rider as usize - 1].alive == 0 {
+            self.cart.rider = 0;
+        }
+        if self.cart.left == 0 {
+            return self.board_cart(ev);
+        }
+        let c = &mut self.cart;
+        c.speed = (c.speed + 1).min(CART_SPEED as u8);
+        let (x, y) = c.place();
+        let slow = self.frozen(x, y);
+        let c = &mut self.cart;
+        c.off += if slow { c.speed as i16 / 3 } else { c.speed as i16 };
+        // Bomba na frente é arremessada para o lado.
+        let ahead = next(c.cell as usize, c.dir);
+        let side = c.dir % 4 + 1;
+        if c.off > 110 {
+            if let Some(b) = self.bomb_at(ahead) {
+                self.lob(b, side, 2);
+                ev.push([EV_KICK, ahead as i32, 255, 0]);
+            }
+        }
+        if self.cart.off >= UNIT as i16 {
+            self.cart.off -= UNIT as i16;
+            self.cart.cell = ahead as u8;
+            self.cart.left -= 1;
+            let turn = maps::rail_turn(&self.tiles, &self.floor, ahead, self.cart.dir);
+            if turn > 0 {
+                self.cart.dir = turn;
+            }
+            if self.cart.left == 0 || turn == 0 {
+                let rider = self.cart.rider;
+                self.cart = Cart { off: 0, left: 0, speed: 0, rider: 0, wait: CART_REST, ..self.cart };
+                if rider > 0 {
+                    let p = &mut self.players[rider as usize - 1];
+                    (p.x, p.y) = mid(ahead);
+                    p.invuln = p.invuln.max(30);
                 }
+                return;
+            }
+        }
+        let (x, y) = self.cart.place();
+        if self.cart.rider > 0 {
+            let i = self.cart.rider as usize - 1;
+            let p = &mut self.players[i];
+            (p.x, p.y, p.dir) = (x, y, self.cart.dir);
+            let at = cell(x, y);
+            let item = self.items[at];
+            if item > 0 && self.tiles[at] == FREE {
+                self.items[at] = 0;
+                self.take(i, item, at, ev);
+            }
+        }
+        if self.phase != 1 {
+            return;
+        }
+        for j in 0..PLAYERS {
+            let q = self.players[j];
+            if q.alive == 1 && !self.riding(j) && self.floor[cell(q.x, q.y)] == maps::RAIL && (q.x - x).abs().max((q.y - y).abs()) < 150 {
+                self.hurt(j, self.cart.by, false, ev);
+            }
+        }
+    }
+
+    /// Parado: quem pisar bem em cima dá a partida, para o lado em que estiver olhando.
+    fn board_cart(&mut self, ev: &mut Events) {
+        if self.cart.wait > 0 {
+            self.cart.wait -= 1;
+            return;
+        }
+        let at = self.cart.cell as usize;
+        let (x, y) = mid(at);
+        let who = (0..PLAYERS).find(|&i| {
+            let p = self.players[i];
+            p.alive == 1 && p.dash == 0 && p.stun == 0 && (p.x - x).abs().max((p.y - y).abs()) < 60
+        });
+        let Some(i) = who else { return };
+        let open = |d: u8| self.floor[next(at, d)] == maps::RAIL && self.tiles[next(at, d)] == FREE;
+        let face = self.players[i].dir.max(1);
+        let Some(dir) = [face, self.cart.dir.max(1), 1, 2, 3, 4].into_iter().find(|&d| open(d)) else { return };
+        self.cart = Cart { dir, left: LAP, rider: i as u8 + 1, by: i as u8, speed: 0, off: 0, ..self.cart };
+        (self.players[i].x, self.players[i].y) = (x, y);
+        ev.push([EV_CART, at as i32, i as i32, 0]);
+    }
+
+    fn detonate(&mut self, i: usize) {
+        for b in self.bombs.iter_mut() {
+            if b.on == 1 && b.remote == 1 && b.owner as usize == i && b.fly == 0 {
+                b.fuse = 1;
             }
         }
     }
@@ -555,7 +733,8 @@ impl Game {
         let p = &mut self.players[i];
         match item {
             PAVIO => p.bombs = (p.bombs + 1).min(8),
-            PIMENTA => p.range = (p.range + 1).min(9),
+            PIMENTA => p.range = p.range.max((p.range + 1).min(9)),
+            DOURADO => p.range = FULL,
             PATINS => p.speed = (p.speed + 1).min(6),
             CHUTEIRA => p.kick = 1,
             COLETE => p.shield = 1,
@@ -583,6 +762,12 @@ impl Game {
                         q.portal = from.portal;
                         q.dash = 0;
                         q.invuln = q.invuln.max(40);
+                    }
+                    // Quem dirigia desce, e o outro assume o carrinho.
+                    if self.riding(i) {
+                        self.cart.rider = j as u8 + 1;
+                    } else if self.riding(j) {
+                        self.cart.rider = i as u8 + 1;
                     }
                     ev.push([EV_PORTAL, cell(b.x, b.y) as i32, i as i32, cell(a.x, a.y) as i32]);
                 }
@@ -771,7 +956,8 @@ impl Game {
         self.bombs[k].on = 0;
         let at = cell(b.x, b.y);
         ev.push([EV_BOOM, at as i32, b.owner as i32, b.range as i32]);
-        self.ignite(at, 15, b.owner);
+        let gold = if b.range >= FULL { 32 } else { 0 };
+        self.ignite(at, 15 | gold, b.owner);
         for d in 1..=4u8 {
             self.ray(at, d, None, &b);
         }
@@ -808,7 +994,8 @@ impl Game {
             if n < range {
                 bits |= 1 << (d - 1);
             }
-            self.ignite(at, if diagonal.is_some() { 16 } else { bits }, b.owner);
+            let gold = if b.range >= FULL { 32 } else { 0 };
+            self.ignite(at, gold | if diagonal.is_some() { 16 } else { bits }, b.owner);
             if let Some(to) = maps::partner(&self.floor, at) {
                 if !self.solid(to) {
                     self.ignite(to, 0, b.owner);
@@ -827,9 +1014,10 @@ impl Game {
         if self.rng.below(100) >= 42 {
             return;
         }
-        let total: u32 = ODDS.iter().map(|o| o.1).sum();
+        let gold = if self.map == maps::CLASSICO { GOLD_ODDS } else { 0 };
+        let total: u32 = gold + ODDS.iter().map(|o| o.1).sum::<u32>();
         let mut n = self.rng.below(total);
-        for (item, odds) in ODDS {
+        for (item, odds) in ODDS.into_iter().chain([(DOURADO, gold)]) {
             if n < odds {
                 self.items[at] = item;
                 return;

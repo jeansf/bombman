@@ -203,7 +203,73 @@ export const SETS: Set3D[] = [
       for (let y = 0; y < 13; y++) for (const x of [4, 12]) if (y !== 3 && y !== 9) dash(x + 0.44, y + 0.18, 0.12, 0.64);
     },
   },
+  // Clássico: pilares azuis, tijolo e gramado xadrez.
+  {
+    wall: () => {
+      const m = new Model().add('gloss', '#4f8dff', rounded(0.98, 0.78, 0.98, 0.13, 4), { at: [0, 0.39, 0] })
+        .add('gloss', '#a8ccff', rounded(0.72, 0.06, 0.72, 0.03, 3), { at: [0, 0.775, 0] })
+        .add('gloss', '#77a9ff', rounded(0.5, 0.06, 0.5, 0.03, 3), { at: [0, 0.795, 0] });
+      return m.many('gloss', '#ffffff', ball(0.05, 10), corners(0.4, 0.755, 0.4).map((at) => ({ at }))).add('gloss', '#77a9ff', rounded(0.74, 0.42, 0.05, 0.02), { at: [0, 0.36, 0.475] });
+    },
+    crate: () => {
+      const m = new Model().add('paint', '#ffe3c2', rounded(0.88, 0.7, 0.88, 0.05, 2), { at: [0, 0.36, 0] });
+      const tint = ['#ff6b4a', '#ff8055', '#f4573c'];
+      for (let row = 0; row < 3; row++) for (let i = 0; i < 2 + (row % 2); i++) {
+        const [w, x] = row % 2 ? [i === 1 ? 0.42 : 0.23, [-0.345, 0, 0.345][i]] : [0.44, i ? 0.235 : -0.235];
+        m.add('paint', tint[(row + i) % 3], rounded(w, 0.2, 0.12, 0.035, 2), { at: [x, 0.13 + row * 0.23, 0.42] });
+        m.add('paint', tint[(row + i + 1) % 3], rounded(w, 0.12, 0.28, 0.035, 2), { at: [x, 0.69, -0.31 + row * 0.31] });
+      }
+      return m;
+    },
+    bits: ['#ff6b4a', '#ff8055', '#f4573c', '#ffe3c2'],
+    place: 'campo', rim: ['#ffd23a', '#4f8dff'], land: ['#6fd64f', '#8be65f'], sky: ['#2fa8ff', '#d6f4ff'], light: '#fff3d6', gloss: 0.8,
+    floor: (c, px) => paintCells(c, px, '#7fe3a0', '#63d48b', 0.12),
+  },
+  // Mina: rocha com cristais, caixotes de ouro e terra batida.
+  {
+    wall: () => {
+      const m = new Model().add('paint', '#8c86e0', rounded(0.97, 0.7, 0.97, 0.2, 3), { at: [0, 0.35, 0] }).add('paint', '#a9a4f4', rounded(0.62, 0.22, 0.58, 0.1, 3), { at: [-0.1, 0.68, -0.08] }).add('paint', '#756fcb', rounded(0.44, 0.34, 0.16, 0.07, 2), { at: [0.2, 0.26, 0.45] });
+      for (const [x, z, h, a, k] of [[0.2, 0.16, 0.42, -0.25, '#2fe0e8'], [-0.02, 0.3, 0.28, 0.4, '#a8f8ff'], [0.37, 0.3, 0.28, -0.6, '#a8f8ff']] as const) m.add('gloss', k, new THREE.ConeGeometry(0.15, h, 6), { at: [x, 0.66 + h / 2, z], turn: [-0.25, 0, a] });
+      return m;
+    },
+    crate: () => {
+      const m = box('#c4793c', '#e8a35a', '#ffe14a');
+      for (const [x, z, r] of [[-0.15, 0.08, 0.15], [0.14, 0.12, 0.13], [0.03, -0.14, 0.16]]) m.add('gloss', r > 0.14 ? '#ffc21f' : '#ffe566', new THREE.IcosahedronGeometry(r, 0), { at: [x, 0.77, z], turn: [x * 9, z * 9, 0] });
+      return m;
+    },
+    bits: ['#c4793c', '#e8a35a', '#ffc21f', '#ffe566'],
+    place: 'mina', rim: ['#ff9a3c', '#2fe0e8'], land: ['#4a5fc0', '#5a70d4'], sky: ['#2b3fb0', '#9fdcff'], light: '#fff0d0', gloss: 0.85,
+    floor: (c, px) => {
+      paintCells(c, px, '#eab678', '#e0a868', 0.12);
+      speckle(c, px, 420, ['#c98d50', '#f8d09c', '#b9a0d8'], 5, 6);
+    },
+  },
 ];
+
+/** Trilho reto, de cima a baixo na casa. */
+export const railStraight = () => {
+  const m = new Model();
+  for (const z of [-0.33, 0, 0.33]) m.add('paint', '#8a4f2a', rounded(0.84, 0.07, 0.17, 0.03), { at: [0, 0.03, z] });
+  for (const s of [-1, 1]) m.add('gloss', '#e8eefc', rounded(0.09, 0.09, 1, 0.02, 1), { at: [s * 0.25, 0.1, 0] });
+  return m;
+};
+/** Trilho em curva, da direita para baixo. */
+export const railCurve = () => {
+  const m = new Model();
+  for (const a of [0.2, 0.79, 1.37]) m.add('paint', '#8a4f2a', rounded(0.84, 0.07, 0.17, 0.03), { at: [0.5 - Math.cos(a) * 0.5, 0.03, 0.5 - Math.sin(a) * 0.5], turn: [0, -a, 0] });
+  for (const r of [0.25, 0.75]) m.add('gloss', '#e8eefc', ring(r, 0.05, PI2, 14), { at: [0.5, 0.1, 0.5], turn: [PI2, 0, Math.PI] });
+  return m;
+};
+/** Carrinho da mina, de frente para +z e aberto em cima. */
+export const cartModel = () => {
+  const m = new Model().add('paint', '#5a2038', rounded(0.62, 0.08, 0.8, 0.03), { at: [0, 0.2, 0] });
+  for (const s of [-1, 1]) {
+    m.add('gloss', '#ff4a4f', rounded(0.1, 0.4, 0.92, 0.05, 3), { at: [s * 0.36, 0.38, 0], turn: [0, 0, -s * 0.16] }).add('gloss', '#ffd23a', rounded(0.13, 0.09, 1, 0.04, 3), { at: [s * 0.395, 0.58, 0] });
+    m.add('gloss', '#ff4a4f', rounded(0.74, 0.4, 0.1, 0.05, 3), { at: [0, 0.38, s * 0.43], turn: [s * 0.14, 0, 0] }).add('gloss', '#ffd23a', rounded(0.88, 0.09, 0.13, 0.04, 3), { at: [0, 0.58, s * 0.465] });
+    for (const z of [-0.27, 0.27]) m.add('gloss', '#3a3f6e', tube(0.15, 0.09, 18), { at: [s * 0.29, 0.17, z], turn: [0, 0, PI2] }).add('gloss', '#ffd23a', tube(0.06, 0.11, 10), { at: [s * 0.29, 0.17, z], turn: [0, 0, PI2] });
+  }
+  return m.add('gloss', '#ffffff', ball(0.11, 14), { at: [0, 0.4, 0.5], size: [1, 1, 0.6] }).add('glow', '#fff6b0', ball(0.08, 12), { at: [0, 0.4, 0.54], size: [1, 1, 0.6] });
+};
 
 /** Refletor que despenca na prorrogação. */
 export const lampBlock = () => new Model()

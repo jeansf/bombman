@@ -1,5 +1,5 @@
 import { Motion } from './motion.ts';
-import { CELLS, COOLDOWN, COUNTDOWN, EV, H, MAX_PLAYERS, TRAP, UNIT, W, type Event, type GameView } from './engine.ts';
+import { CELLS, COOLDOWN, COUNTDOWN, EV, FULL, H, MAX_PLAYERS, RAIL, TRAP, UNIT, W, type Event, type GameView } from './engine.ts';
 import { COLORS } from './data.ts';
 import { drawIcon } from './icons.ts';
 import { drawBurnt, drawStar, INK } from './stars.ts';
@@ -183,6 +183,44 @@ const THEMES: Theme[] = [
       box(c, 21, 39, 22, 8, 4, '#6a3a8f', 0);
     },
   },
+  // Clássico: pilares azuis, tijolo e gramado xadrez.
+  {
+    floor: ['#7fe3a0', '#63d48b'],
+    ground: tile(0.12),
+    wall: (c) => {
+      block(c, '#6fa3ff', '#3f7bf0', 11);
+      box(c, 11, -7, 42, 36, 7, '#a8ccff', 0);
+      box(c, 18, 0, 28, 22, 5, '#7fb0ff', 0);
+      box(c, 10, 42, 44, 14, 4, '#5a92ff', 0);
+    },
+    crate: (c) => {
+      block(c, '#ffe3c2', '#ffd2a6', 7);
+      const tint = ['#ff6b4a', '#ff8055', '#f4573c'];
+      for (let r = 0; r < 5; r++) {
+        const [y, h] = r < 3 ? [-11 + r * 14.6, 12.4] : [36 + (r - 3) * 12, 10];
+        for (const [i, [x, w]] of (r % 2 ? [[5, 13], [20.5, 23], [46, 13]] : [[5, 26], [33, 26]]).entries()) box(c, x, y, w, h, 3, tint[(r + i) % 3], 0);
+      }
+    },
+  },
+  // Mina: rocha com cristais, caixotes de ouro e terra batida.
+  {
+    floor: ['#eab678', '#e0a868'],
+    ground: (c, x, y) => { tile(0.12)(c); for (let i = 0; i < 3; i++) disc(c, 8 + ((x * 19 + y * 31 + i * 21) % 48), 8 + ((x * 29 + y * 13 + i * 33) % 48), 2.6, i % 2 ? '#f8d09c' : '#c98d50'); },
+    wall: (c) => {
+      block(c, '#a09af0', '#756fcb', 17);
+      box(c, 10, -9, 32, 24, 11, '#b9b4fa', 0);
+      for (const [x, y, s, k] of [[42, 24, 1, '#2fe0e8'], [31, 26, 0.7, '#8df6ff'], [52, 22, 0.7, '#8df6ff']] as const) {
+        c.beginPath(); c.moveTo(x - 7 * s, y); c.lineTo(x, y - 24 * s); c.lineTo(x + 7 * s, y); c.lineTo(x, y + 4 * s); c.closePath();
+        c.fillStyle = k; c.fill(); c.lineWidth = 2.4; c.strokeStyle = INK; c.stroke();
+      }
+    },
+    crate: (c) => {
+      block(c, '#e8a35a', '#c4793c', 7);
+      box(c, 10, -6, 44, 34, 4, '#9a5626', 0);
+      for (const [x, y, r] of [[22, 14, 9], [42, 15, 8], [32, 4, 9]]) disc(c, x, y, r, r > 8 ? '#ffc21f' : '#ffe566', 2.2);
+      c.fillStyle = '#e8a35a'; c.fillRect(6, 46, 52, 5);
+    },
+  },
 ];
 
 interface Bit { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; spin: number; gravity: number }
@@ -259,7 +297,7 @@ export class Renderer {
     const c = this.ground.getContext('2d')!;
     c.scale(this.scale, this.scale);
     c.translate(PAD, TOP);
-    box(c, -8, -8, W * T + 16, H * T + 16, 16, ['#ff4f8b', '#25cfc4', '#ff4fb0', '#ff5a5f', '#ffb81f', '#2fb4ff'][g.map], 0);
+    box(c, -8, -8, W * T + 16, H * T + 16, 16, ['#ff4f8b', '#25cfc4', '#ff4fb0', '#ff5a5f', '#ffb81f', '#2fb4ff', '#4f8dff', '#ff9a3c'][g.map], 0);
     for (let i = 0; i < CELLS; i++) {
       const [x, y] = [i % W, Math.floor(i / W)];
       c.save();
@@ -267,6 +305,7 @@ export class Renderer {
       c.fillStyle = theme.floor[(x + y) % 2];
       c.fillRect(0, 0, T + 0.5, T + 0.5);
       theme.ground?.(c, x, y);
+      if (g.floor[i] === RAIL) this.rail(c, g, i);
       if (g.floor[i] === 5) {
         const grad = c.createLinearGradient(0, 0, T, T);
         grad.addColorStop(0, '#a5e2f7');
@@ -285,6 +324,51 @@ export class Renderer {
       }
       c.restore();
     }
+  }
+
+  /** Trilho da casa: meio caminho para cada vizinho que também tem trilho. */
+  private rail(c: C, g: GameView, i: number) {
+    const [up, right, down, left] = [i - W, i + 1, i + W, i - 1].map((n) => g.floor[n] === RAIL);
+    const line = (r: number) => {
+      c.beginPath();
+      if (up && down) { c.moveTo(32 + r, 0); c.lineTo(32 + r, 64); }
+      else if (left && right) { c.moveTo(0, 32 + r); c.lineTo(64, 32 + r); }
+      else {
+        const [cx, cy] = [right ? 64 : 0, down ? 64 : 0];
+        const from = right ? (down ? Math.PI : Math.PI / 2) : down ? -Math.PI / 2 : 0;
+        c.arc(cx, cy, 32 + r, from, from + Math.PI / 2);
+      }
+      c.stroke();
+    };
+    c.lineCap = 'butt';
+    c.strokeStyle = '#8a4f2a';
+    c.lineWidth = 50;
+    c.setLineDash([10, 11.33]);
+    c.lineDashOffset = -5;
+    line(0);
+    c.setLineDash([]);
+    for (const [w, k] of [[9, INK], [5, '#e8eefc']] as const) {
+      c.lineWidth = w;
+      c.strokeStyle = k;
+      line(-15);
+      line(15);
+    }
+  }
+
+  /** O carrinho em duas partes, para quem dirige ficar dentro. */
+  private cart(g: GameView, t: number, front: boolean) {
+    const c = this.c;
+    const run = g.cart.left > 0;
+    const wide = g.cart.dir % 2 ? 23 : 28;
+    const at = { x: this.motion.cart.x * T, y: this.motion.cart.y * T - (run && !this.calm ? Math.abs(Math.sin(t * 30)) * 2.5 : 0) };
+    if (!front && !run && g.cart.wait === 0) disc(c, at.x, at.y, 34 + Math.sin(t * 5) * 3, 'rgba(255,225,74,.45)', 4, '#ffe14a');
+    this.at(at, 1.12, () => {
+      if (!front) return box(c, -wide, -14, wide * 2, 26, 7, '#5a2038', 3);
+      for (const x of [-wide + 9, wide - 9]) disc(c, x, 23, 7, '#3a3f6e', 3);
+      box(c, -wide, -1, wide * 2, 23, 7, '#ff4a4f', 3);
+      box(c, -wide - 3, -5, wide * 2 + 6, 9, 4, '#ffd23a', 3);
+      if (g.cart.dir === 3) disc(c, 0, 12, 5, '#fff6b0', 2.4);
+    });
   }
 
   private burst(x: number, y: number, n: number, colors: string[], power = 1, gravity = 520) {
@@ -327,6 +411,9 @@ export class Renderer {
           this.burst(p.x, p.y, 12, ['#ff8ad0', '#b9d8ff'], 0.7, 0);
           { const q = mid(c); this.burst(q.x, q.y, 12, ['#ff8ad0', '#b9d8ff'], 0.7, 0); }
           break;
+        case EV.cart:
+          this.burst(p.x, p.y, 20, ['#ffe14a', '#fff'], 0.9);
+          break;
         case EV.fall:
           this.drops.set(a, now);
           break;
@@ -364,17 +451,23 @@ export class Renderer {
     // Do fundo para a frente, uma fileira por vez.
     const players = g.players.map((p, i) => ({ p, i, sure: sure.players[i] })).filter(({ p }) => p.active);
     this.motion.update(g, now);
-    for (const { i } of players) this.shown[i] = { x: this.motion.tracks[i].x * T, y: this.motion.tracks[i].y * T };
+    for (const { i } of players) {
+      const seat = g.cart.rider === i + 1 ? this.motion.cart : this.motion.tracks[i];
+      this.shown[i] = { x: seat.x * T, y: seat.y * T };
+    }
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
         this.cellArt(g, i, x * T, y * T, now, t);
       }
       for (const b of g.bombs) if (Math.min(H - 1, Math.max(0, Math.floor(b.y / UNIT))) === y) this.bomb(b, t);
+      const cart = g.cart.on === 1 && Math.floor(this.motion.cart.y) === y;
+      if (cart) this.cart(g, t, false);
       for (const { p, i, sure: s } of players) {
         const row = Math.min(H - 1, Math.max(0, Math.floor(this.shown[i].y / T)));
         if (row === y) this.player(g, p, i, s.alive === 1, i === me, t);
       }
+      if (cart) this.cart(g, t, true);
     }
     for (const { p, i } of players) if (sure.players[i].alive && !(p.ghost > 0 && i !== me)) this.tag(i, names[i] ?? '', i === me);
     for (const m of g.tomatoes) this.at({ x: px(m.x), y: px(m.y) - 22 }, 1, () => { c.rotate(t * 12); disc(c, 0, 0, 11, '#e5382a', 3); disc(c, -3, -4, 3, '#ff9d8f'); c.fillStyle = '#2f9e44'; c.fillRect(-4, -13, 8, 5); });
@@ -483,9 +576,8 @@ export class Renderer {
 
   private flames(g: GameView, t: number) {
     const c = this.c;
-    const layers: [number, string][] = [[25, '#ff3d6e'], [18, '#ff9a2a'], [11, '#ffe45c'], [5, '#fffdf0']];
-    for (const [w, color] of layers) {
-      c.fillStyle = color;
+    const layers: [number, string, string][] = [[25, '#ff3d6e', '#ff9a00'], [18, '#ff9a2a', '#ffc21f'], [11, '#ffe45c', '#fff08a'], [5, '#fffdf0', '#ffffff']];
+    for (const [w, color, gold] of layers) {
       for (let i = 0; i < CELLS; i++) {
         const life = g.flame[i];
         if (!life) continue;
@@ -495,6 +587,7 @@ export class Renderer {
         c.beginPath();
         c.arc(p.x, p.y, s * 1.08, 0, 7);
         const d = g.flameDirs[i];
+        c.fillStyle = d & 32 ? gold : color;
         // Cada braço vai até a borda da casa, e o vizinho continua.
         if (d & 1) c.rect(p.x - s, p.y - T / 2 - 0.5, s * 2, T / 2);
         if (d & 4) c.rect(p.x - s, p.y, s * 2, T / 2 + 0.5);
@@ -567,7 +660,7 @@ export class Renderer {
         }
         c.restore();
       } else {
-        disc(c, 0, 0, 23, b.fuse < 30 && Math.floor(t * 14) % 2 ? '#e5382a' : '#33264d', 3.4);
+        disc(c, 0, 0, 23, b.fuse < 30 && Math.floor(t * 14) % 2 ? '#e5382a' : b.range >= FULL ? '#ffb400' : '#33264d', 3.4);
         c.beginPath();
         c.ellipse(-9, -9, 6, 4, -0.7, 0, 7);
         c.fillStyle = 'rgba(255,255,255,.6)';
@@ -652,7 +745,7 @@ export class Renderer {
     const go = this.motion.tracks[i];
     const step = go.gait > 0.15 ? go.step : null;
     const gone = g.players[i].gone;
-    const at = { x: s.x, y: s.y + 20 };
+    const at = { x: s.x, y: s.y + (g.cart.rider === i + 1 ? 6 : 20) };
     if (!alive) {
       // Caiu: fuligem por um instante e depois a plateia.
       if (gone < 60) {
@@ -788,6 +881,7 @@ export function callout([kind, , b, c]: Event, names: string[]): [text: string, 
     case EV.out: return [c === b ? 'na própria bomba!' : names[c] ? `${names[c]} apagou!` : 'fora!', COLORS[b]];
     case EV.shield: return ['colete!', '#dfe9f7'];
     case EV.splat: return ['ploft!', '#ff8f7d'];
+    case EV.cart: return ['sai do trilho!', '#ffe14a'];
     case EV.slip: return ['pegadinha!', '#ffe066'];
     default: return null;
   }

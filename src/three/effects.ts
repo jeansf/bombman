@@ -145,12 +145,16 @@ class Fire {
         void main() {
           vec2 q = vPos.xz;
           float n = noise(q * 3.2 + vec2(time * 3., -time * 4.)) * .6 + noise(q * 7. - vec2(time * 6., time * 3.)) * .4;
-          float d = vInfo.y > .5 ? length(vUv - .5) * 2. : abs(vUv.y - .5) * 2.;
+          float gold = step(1.5, vInfo.y);
+          float d = mod(vInfo.y, 2.) > .5 ? length(vUv - .5) * 2. : abs(vUv.y - .5) * 2.;
           float heat = (1. - d) * 1.5 * vInfo.x + (n - .5) * .75;
           float a = smoothstep(.06, .3, heat) * smoothstep(1., .8, d);
           vec3 c = mix(vec3(.88, .06, .1), vec3(1., .36, .04), smoothstep(.1, .5, heat));
           c = mix(c, vec3(1., .74, .16), smoothstep(.5, .95, heat));
           c = mix(c, vec3(1., .97, .8), smoothstep(1.05, 1.5, heat));
+          vec3 g = mix(vec3(1., .48, .0), vec3(1., .78, .05), smoothstep(.15, .6, heat));
+          g = mix(g, vec3(1., .98, .72), smoothstep(.75, 1.3, heat)) + pow(noise(q * 9. + time * 5.), 6.) * .9;
+          c = mix(c, g, gold);
           gl_FragColor = vec4(c, a * min(1., vInfo.x * 1.6));
         }`,
     });
@@ -159,13 +163,13 @@ class Fire {
     this.mesh.renderOrder = 4;
     this.root.add(this.mesh);
   }
-  private put(x: number, y: number, z: number, turn: number, long: number, wide: number, k: number, round: boolean) {
+  private put(x: number, y: number, z: number, turn: number, long: number, wide: number, k: number, kind: number) {
     this.o.position.set(x, y, z);
     this.o.rotation.set(0, turn, 0);
     this.o.scale.set(long, 1, wide);
     this.o.updateMatrix();
     this.mesh.setMatrixAt(this.n, this.o.matrix);
-    this.data.setXY(this.n++, k, round ? 1 : 0);
+    this.data.setXY(this.n++, k, kind);
   }
   draw(flame: Int32Array, dirs: Int32Array, time: number) {
     this.n = 0;
@@ -176,11 +180,13 @@ class Fire {
       const k = Math.min(1, life / 11) * Math.min(1, (32 - life) / 3);
       const [x, z, d] = [X(i), Z(i), dirs[i]];
       const wide = 1.05 * (0.5 + 0.5 * k);
-      this.put(x, 0.42, z, 0, wide * 1.12, wide * 1.12, k, true);
-      if (d & 2) this.put(x + 0.25, 0.4, z, 0, 0.52, wide, k, false);
-      if (d & 8) this.put(x - 0.25, 0.4, z, 0, 0.52, wide, k, false);
-      if (d & 1) this.put(x, 0.4, z - 0.25, Math.PI / 2, 0.52, wide, k, false);
-      if (d & 4) this.put(x, 0.4, z + 0.25, Math.PI / 2, 0.52, wide, k, false);
+      // 1 é miolo, 2 é dourado.
+      const gold = d & 32 ? 2 : 0;
+      this.put(x, 0.42, z, 0, wide * 1.12, wide * 1.12, k, gold + 1);
+      if (d & 2) this.put(x + 0.25, 0.4, z, 0, 0.52, wide, k, gold);
+      if (d & 8) this.put(x - 0.25, 0.4, z, 0, 0.52, wide, k, gold);
+      if (d & 1) this.put(x, 0.4, z - 0.25, Math.PI / 2, 0.52, wide, k, gold);
+      if (d & 4) this.put(x, 0.4, z + 0.25, Math.PI / 2, 0.52, wide, k, gold);
     }
     this.mesh.count = this.n;
     this.mesh.instanceMatrix.needsUpdate = true;

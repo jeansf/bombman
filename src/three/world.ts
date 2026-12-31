@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { COLORS } from '../data.ts';
-import { CELLS, EV, H, MAX_PLAYERS, TRAP, UNIT, W, type Event, type GameView } from '../engine.ts';
+import { CELLS, EV, H, MAX_PLAYERS, TRAP, UNIT, W, type Event, type GameView, FULL, RAIL } from '../engine.ts';
 import { drawIcon } from '../icons.ts';
 import { Motion } from '../motion.ts';
 import { callout, headline, poster } from '../render.ts';
@@ -10,7 +10,7 @@ import { castLights, Star3D, type Act } from './cast.ts';
 import { Effects, Glows, X, Z } from './effects.ts';
 import { ball, canvasTexture, Crowd, dice, MATERIAL, Model, ring, rounded, toon, tube, type V3 } from './kit.ts';
 import { Scenery } from './scenery.ts';
-import { bombModel, cardModel, chevrons, iceTexture, lampBlock, mirrorBall, SETS, swirl, type Set3D } from './props.ts';
+import { bombModel, cardModel, cartModel, chevrons, iceTexture, lampBlock, mirrorBall, railCurve, railStraight, SETS, swirl, type Set3D } from './props.ts';
 
 export interface Rect { x: number; y: number; w: number; h: number }
 const SIZE = 0.0113;
@@ -57,6 +57,8 @@ export class World {
   private tiles: THREE.InstancedMesh | null = null;
   private traps: { cell: number; doors: THREE.Group[]; lid: THREE.MeshStandardMaterial }[] = [];
   private portals: { cell: number; spin: THREE.Object3D; color: string }[] = [];
+  private rails: Crowd[] = [];
+  private cart = { root: new THREE.Group(), turn: 0, bump: 0 };
   private bombs: Bomb3D[] = [];
   private tomatoes: THREE.Group[] = [];
   private marks: THREE.Mesh[] = [];
@@ -64,7 +66,7 @@ export class World {
   private bubble: THREE.Mesh;
   private shields: THREE.Mesh[] = [];
   private effects = new Effects();
-  private glows = new Glows(260);
+  private glows = new Glows(360);
   private rings = new Glows(16, canvasTexture(256, 256, (c) => {
     c.lineWidth = 17;
     c.strokeStyle = '#fff';
@@ -136,7 +138,10 @@ export class World {
     bulbSpots.forEach((p, i) => this.bulbs.setMatrixAt(i, this.m.makeTranslation(...p)));
     this.board.add(this.bulbs);
 
-    for (let i = 0; i < 14; i++) {
+    this.cart.root.add(cartModel().group());
+    this.cart.root.scale.setScalar(1.14);
+    this.board.add(this.cart.root);
+    for (let i = 0; i < 15; i++) {
       const size = 0.62 * 0.86;
       const map = canvasTexture(192, 192, (c) => {
         c.scale(1.92, 1.92);
@@ -457,6 +462,22 @@ export class World {
       this.tiles.receiveShadow = true;
       this.tiles.frustumCulled = false;
     }
+    this.rails.forEach((r) => r.dispose());
+    this.rails = [];
+    const rails = cells.filter((c) => g.floor[c] === RAIL);
+    if (rails.length) {
+      const [straight, curve] = (this.rails = [railStraight(), railCurve()].map((m) => new Crowd(m, rails.length, true)));
+      this.board.add(straight.root, curve.root);
+      this.rails.forEach((r) => r.begin());
+      for (const c of rails) {
+        // Vizinhos com trilho: cima, direita, baixo, esquerda.
+        const [up, right, down, left] = [c - W, c + 1, c + W, c - 1].map((n) => g.floor[n] === RAIL);
+        if (up && down) straight.put(X(c), 0, Z(c));
+        else if (left && right) straight.put(X(c), 0, Z(c), 1, 1, 1, Math.PI / 2);
+        else curve.put(X(c), 0, Z(c), 1, 1, 1, right && down ? 0 : up && right ? Math.PI / 2 : up && left ? Math.PI : -Math.PI / 2);
+      }
+      this.rails.forEach((r) => r.end());
+    }
     this.traps = cells.filter((c) => g.floor[c] === 6).map((cell) => {
       const root = own(new THREE.Group());
       root.position.set(X(cell), 0, Z(cell));
@@ -535,6 +556,10 @@ export class World {
         this.drops.set(a, now);
         this.shake = Math.max(this.shake, 0.06);
       } else if (kind === EV.splat) this.effects.confetti(x, 0.9, z, 16, ['#e5382a', '#ff7a4d', '#58cf4a']);
+      else if (kind === EV.cart) {
+        this.scenery?.cheer(0.8);
+        this.effects.spray(x, 0.3, z, 24, [new THREE.Color('#ffe14a'), new THREE.Color('#fff')], 2.4, 0.12);
+      }
       if (kind === EV.end) this.scenery?.cheer(1);
       if (kind === EV.end && g.players[b]) for (let k = 0; k < 7; k++) this.effects.confetti((Math.random() - 0.5) * 15, 3, (Math.random() - 0.5) * 10, 26, COLORS);
     }
@@ -567,6 +592,7 @@ export class World {
       }
     }
     this.motion.update(g, now);
+    this.drawCart(g, t, dt);
     for (let i = 0; i < MAX_PLAYERS; i++) this.drawPlayer(g, i, sure.players[i].alive === 1, i === me, t, dt);
     this.glows.end();
     this.rings.end();
@@ -738,13 +764,49 @@ export class World {
       mat.emissive.set(COLORS[b.owner]);
       m.led.color.set(Math.floor(t * 4) % 2 ? '#ff4b5c' : '#4a1018');
       const hot = !b.remote && b.fuse < 30 && Math.floor(t * 14) % 2;
-      m.body?.emissive.set(hot ? '#c01818' : '#000');
+      m.body?.emissive.set(hot ? '#c01818' : b.range >= FULL ? '#d08a00' : '#000');
       if (!b.remote) {
         this.effects.spark(x + 0.27, hop + 0.92, z + 0.03);
         this.glows.put(x + 0.27, hop + 0.95, z + 0.03, 0.6 + Math.sin(t * 40 + i) * 0.12, '#ffb040', 0.9);
       }
       this.glows.put(x, 0.05, z, 1.35, COLORS[b.owner], 0.3);
     });
+  }
+
+  // ---- o carrinho da mina ----
+
+  private drawCart(g: GameView, t: number, dt: number) {
+    const { cart } = this;
+    const c = g.cart;
+    cart.root.visible = c.on === 1;
+    if (!c.on) return;
+    const [x, z] = [this.motion.cart.x - 8.5, this.motion.cart.y - 6.5];
+    const spin = ((TURN[c.dir] - cart.turn + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    cart.turn += spin * (1 - Math.exp(-dt * 16));
+    const run = c.left > 0;
+    const shake = run && !this.calm ? 1 : 0;
+    cart.root.position.set(x, 0.05 + Math.abs(Math.sin(t * 30)) * 0.03 * shake, z);
+    cart.root.rotation.set(0, cart.turn, Math.sin(t * 23) * 0.035 * shake);
+    if (run) {
+      for (let i = 0; i < 2; i++) this.effects.spark(x, 0.1, z);
+      // O trecho logo à frente acende: hora de sair.
+      let [at, d] = [Math.floor(c.y / UNIT) * W + Math.floor(c.x / UNIT), c.dir];
+      const step = [0, -W, 1, W, -1];
+      const open = (n: number) => g.floor[n] === RAIL && g.tiles[n] === 0;
+      for (let k = 0; k < Math.min(8, c.left); k++) {
+        this.glows.put(X(at), 0.13, Z(at), 1.5, '#ff3b30', (0.75 - k * 0.07) * (0.75 + 0.25 * Math.sin(t * 18 - k)));
+        const from = ((d + 1) % 4) + 1;
+        const next = [d, 1, 2, 3, 4].find((q) => open(at + step[q]) && (q === d || q !== from));
+        if (!next) break;
+        at += step[next];
+        d = next;
+      }
+    } else if (c.wait === 0) {
+      // Livre: chama quem quiser subir.
+      const k = 0.6 + 0.3 * Math.sin(t * 5);
+      this.glows.put(x, 0.14, z, 2.1, '#ffe14a', k);
+      this.rings.put(x, 0.16, z, 1.5 + k * 0.2, '#ffe14a', 1);
+    }
   }
 
   // ---- astros ----
@@ -759,7 +821,9 @@ export class World {
       return;
     }
     const go = this.motion.tracks[i];
-    const [x, z] = [go.x - 8.5, go.y - 6.5];
+    const riding = g.cart.rider === i + 1;
+    const seat = riding ? this.motion.cart : go;
+    const [x, z] = [seat.x - 8.5, seat.y - 6.5];
     if (!q || q.body.star !== p.star) {
       q?.body.dispose();
       const body = new Star3D(p.star);
@@ -779,7 +843,7 @@ export class World {
     pull(q.bank, dt > 0 && Math.abs(spin) < 2.4 ? Math.max(-0.26, Math.min(0.26, (-turned / dt) * 0.022)) * go.gait : 0, 200, 20, dt);
     pull(q.squash, 0, 320, 19, dt);
     q.squash.v = Math.max(-0.3, Math.min(0.25, q.squash.v));
-    const slides = p.walk === 0 && p.dash === 0 && p.stun === 0 && go.pace > 1 && go.gait < 0.3 && alive;
+    const slides = !riding && p.walk === 0 && p.dash === 0 && p.stun === 0 && go.pace > 1 && go.gait < 0.3 && alive;
     q.surf += ((slides ? 1 : 0) - q.surf) * (1 - Math.exp(-dt * (slides ? 7 : 12)));
     if (go.plant && alive && go.pace > 2.2 && (p.ghost === 0 || mine)) this.effects.dust(x, z + 0.1, go.vx, go.vy);
     const { root } = q.body;
@@ -790,6 +854,7 @@ export class World {
     root.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), q.turn));
     let [y, size, alpha] = [0.02, SIZE, 1];
     if (alive) {
+      if (riding) y = 0.15;
       if (mood === 'win') y += Math.abs(Math.sin(t * 7)) * 0.3;
       if (p.stun > 0 && p.dash > 0) root.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.sin(t * 24) * 0.4));
       if (p.ghost > 0) alpha = mine ? 0.5 : p.ghost < 90 && Math.floor(t * 10) % 2 ? 0.45 : 0.08;

@@ -14,7 +14,7 @@ export const TRAP = { cycle: 600, warn: 390, open: 480 };
 
 export const KEY = { bomb: 8, show: 16, detonate: 32 };
 export const EV = {
-  bomb: 1, boom: 2, item: 3, out: 4, show: 5, kick: 6, shield: 7, portal: 8, fall: 9, tomato: 10, splat: 11, end: 12, go: 13, slip: 14, last: 15,
+  bomb: 1, boom: 2, item: 3, out: 4, show: 5, kick: 6, shield: 7, portal: 8, fall: 9, tomato: 10, splat: 11, end: 12, go: 13, slip: 14, last: 15, cart: 16,
 } as const;
 export type Event = readonly [kind: number, a: number, b: number, c: number];
 
@@ -43,12 +43,18 @@ export async function loadEngine() {
 
 const PLAYER = ['x', 'y', 'active', 'alive', 'star', 'dir', 'walk', 'bombs', 'range', 'speed', 'kick', 'shield', 'remote', 'disco', 'pierce',
   'micoKind', 'dashDir', 'kos', 'portal', 'prev', 'cooldown', 'invuln', 'ghost', 'dizzy', 'slow', 'mico', 'coffee', 'dash', 'stun', 'gone'] as const;
-const BOMB = ['x', 'y', 'on', 'owner', 'fuse', 'fly', 'remote', 'disco', 'pierce', 'gift'] as const;
+const BOMB = ['x', 'y', 'on', 'owner', 'fuse', 'fly', 'remote', 'disco', 'pierce', 'gift', 'range'] as const;
 const TOMATO = ['x', 'y', 'on', 'dir'] as const;
+const CART = ['x', 'y', 'on', 'dir', 'rider', 'left', 'wait', 'speed'] as const;
 const PEEL = ['cell', 'on', 'owner'] as const;
 export type PlayerView = Record<(typeof PLAYER)[number], number>;
 export type BombView = Record<(typeof BOMB)[number], number>;
 export type TomatoView = Record<(typeof TOMATO)[number], number>;
+export type CartView = Record<(typeof CART)[number], number>;
+/** Casa com trilho, no chão. */
+export const RAIL = 7;
+/** Alcance do fogo dourado. */
+export const FULL = 16;
 export type PeelView = Record<(typeof PEEL)[number], number>;
 
 export interface GameView {
@@ -62,6 +68,8 @@ export interface GameView {
   timeStop: number;
   stopX: number;
   stopY: number;
+  /** O carrinho da mina. `rider` é o lugar de quem dirige, mais um; `left`, quanto falta da volta. */
+  cart: CartView;
   players: PlayerView[];
   bombs: BombView[];
   tomatoes: TomatoView[];
@@ -85,6 +93,7 @@ function read(which: 0 | 1): GameView {
   const grid = () => v.subarray(at, (at += CELLS));
   return {
     tick: v[0], phase: v[1], winner: v[2], map: v[3], limit: v[4], ending: v[6], timeStop: v[7], stopX: v[8], stopY: v[9],
+    cart: rows(1, CART)[0],
     players: rows(MAX_PLAYERS, PLAYER),
     bombs: rows(48, BOMB).filter((b) => b.on),
     tomatoes: rows(8, TOMATO).filter((t) => t.on),

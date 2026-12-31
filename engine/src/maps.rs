@@ -2,9 +2,13 @@
 
 use crate::game::{Floor, Rng, Tile, CELLS, H, W};
 
-pub const MAPS: usize = 6;
+pub const MAPS: usize = 8;
 /// Onde cada um dos cinco começa: quatro cantos e o centro.
 pub const SPAWNS: [(i32, i32); 5] = [(1, 1), (15, 11), (15, 1), (1, 11), (8, 6)];
+/// No clássico o centro é um pilar: quem começa no meio fica na casa de cima.
+pub fn spawn(map: u8, k: usize) -> (i32, i32) {
+    if map == CLASSICO && k == 4 { (8, 5) } else { SPAWNS[k] }
+}
 
 pub const ANFITEATRO: u8 = 0;
 pub const ESTEIRA: u8 = 1;
@@ -12,9 +16,14 @@ pub const DISCO: u8 = 2;
 pub const GELO: u8 = 3;
 pub const ALCAPAO: u8 = 4;
 pub const INFINITO: u8 = 5;
+pub const CLASSICO: u8 = 6;
+pub const MINA: u8 = 7;
+
+/// Casa com trilho.
+pub const RAIL: u8 = 7;
 
 /// `#` parede, `.` chão sem caixa, espaço é chão que pode ter caixa, `<>^v` esteira, `*` gelo,
-/// `A` a `D` portais aos pares, `O` alçapão.
+/// `A` a `D` portais aos pares, `O` alçapão, `=` trilho.
 const LAYOUT: [[&str; H]; MAPS] = [
     // Anfiteatro: as paredes fazem arcos de arquibancada em volta do centro.
     [
@@ -112,7 +121,52 @@ const LAYOUT: [[&str; H]; MAPS] = [
         "#      # #      #",
         "#### ####### ####",
     ],
+    // Clássico: pilares em casas alternadas e nada no chão.
+    [
+        "#################",
+        "#               #",
+        "# # # # # # # # #",
+        "#               #",
+        "# # # # # # # # #",
+        "#               #",
+        "# # # # # # # # #",
+        "#               #",
+        "# # # # # # # # #",
+        "#               #",
+        "# # # # # # # # #",
+        "#               #",
+        "#################",
+    ],
+    // Mina: um trilho só, em circuito, que passa perto de todos os cantos.
+    [
+        "#################",
+        "#               #",
+        "# ====# # #==== #",
+        "# =# =     = #= #",
+        "# = #=======# = #",
+        "# =   # # #   = #",
+        "# =#         #= #",
+        "# =   # # #   = #",
+        "# = #=======# = #",
+        "# =# =     = #= #",
+        "# ====# # #==== #",
+        "#               #",
+        "#################",
+    ],
 ];
+
+/// Para onde o carrinho segue ao chegar a esta casa: reto se der, senão na curva. 0 é fim de linha.
+pub fn rail_turn(tiles: &[Tile; CELLS], floor: &[Floor; CELLS], at: usize, dir: u8) -> u8 {
+    let back = crate::game::back(dir);
+    let open = |d: u8| {
+        let to = crate::game::next(at, d);
+        floor[to] == RAIL && tiles[to] == crate::game::FREE
+    };
+    if open(dir) {
+        return dir;
+    }
+    (1..=4).find(|&d| d != dir && d != back && open(d)).unwrap_or(0)
+}
 
 /// Monta as paredes, o chão e as caixas do palco. Os arredores de quem começa ficam livres.
 pub fn build(map: u8, rng: &mut Rng, tiles: &mut [Tile; CELLS], floor: &mut [Floor; CELLS]) {
@@ -131,10 +185,11 @@ pub fn build(map: u8, rng: &mut Rng, tiles: &mut [Tile; CELLS], floor: &mut [Flo
                 b'<' => 4,
                 b'*' => 5,
                 b'O' => 6,
+                b'=' => RAIL,
                 b'A'..=b'D' => 10 + c - b'A',
                 _ => 0,
             };
-            let near = SPAWNS.iter().any(|&(sx, sy)| (sx - x as i32).abs() + (sy - y as i32).abs() <= 2);
+            let near = (0..5).map(|k| spawn(map, k)).any(|(sx, sy)| (sx - x as i32).abs() + (sy - y as i32).abs() <= 2);
             if c != b'#' && !edge && !near && floor[i] < 6 {
                 let odds = if floor[i] == 5 { 45 } else if floor[i] > 0 { 35 } else { 78 };
                 if rng.below(100) < odds {

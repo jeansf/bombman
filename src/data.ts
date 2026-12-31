@@ -19,7 +19,11 @@ export const MAPS = [
   { name: 'Rinque', does: 'No gelo você só para quando encontra alguma coisa.' },
   { name: 'Alçapão', does: 'Quando a tampa pisca, saia de cima: o chão vai abrir.' },
   { name: 'Turnê sem fim', does: 'As saídas da borda dão do outro lado do mapa.' },
+  { name: 'Clássico', does: 'Pilares, tijolos e mais nada. Só aqui aparece o fogo dourado, que cruza o palco inteiro.' },
+  { name: 'Mina', does: 'Suba no carrinho e dê uma volta: quem estiver no trilho é atropelado.' },
 ];
+/** Ordem em que os palcos aparecem: o clássico primeiro. */
+export const MAP_ORDER = [6, 0, 1, 2, 3, 4, 5, 7];
 export const ITEMS: { name: string; does: string }[] = [
   { name: '', does: '' },
   { name: 'Pavio extra', does: 'Mais uma bomba por vez.' },
@@ -35,6 +39,7 @@ export const ITEMS: { name: string; does: string }[] = [
   { name: 'Paparazzi', does: 'O flash deixa todos os outros tontos.' },
   { name: 'Café', does: 'Por 8 segundos, correria e número pronto na hora.' },
   { name: 'Mico', does: 'Azar: comandos trocados, lerdeza ou bomba sem querer. Encoste em alguém para passar.' },
+  { name: 'Fogo dourado', does: 'Força máxima: a explosão cruza o palco de ponta a ponta. Só aparece no Clássico.' },
 ];
 /** Cor de cada lugar: anel no chão, nome e pavio. */
 export const COLORS = ['#ff4b5c', '#23b5f5', '#ffc21f', '#58cf4a', '#c07bff'];

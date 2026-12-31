@@ -38,14 +38,17 @@ function at(past: Sample[], t: number): Sample {
   return { t, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
 }
 
+const track = (): Hidden => ({ x: 0, y: 0, vx: 0, vy: 0, pace: 0, step: 0, gait: 0, push: false, plant: false, past: [], ox: 0, oy: 0, seen: false });
+
 export class Motion {
   private clock = -1;
   private then = 0;
-  readonly tracks: Hidden[] = Array.from({ length: 5 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, pace: 0, step: 0, gait: 0, push: false, plant: false, past: [], ox: 0, oy: 0, seen: false }));
+  readonly tracks: Hidden[] = Array.from({ length: 5 }, track);
+  readonly cart: Hidden = track();
 
   begin() {
     this.clock = -1;
-    for (const q of this.tracks) Object.assign(q, { past: [], ox: 0, oy: 0, vx: 0, vy: 0, pace: 0, step: 0, gait: 0, seen: false });
+    for (const q of [...this.tracks, this.cart]) Object.assign(q, { past: [], ox: 0, oy: 0, vx: 0, vy: 0, pace: 0, step: 0, gait: 0, seen: false });
   }
 
   update(g: GameView, now: number) {
@@ -57,9 +60,10 @@ export class Motion {
     if (this.clock < 0 || Math.abs(goal - this.clock) > 12) this.clock = goal;
     else this.clock = Math.min(g.tick, this.clock + (goal - this.clock) * (1 - Math.exp(-dt * 5)));
     g.players.forEach((p, i) => this.follow(this.tracks[i], p, g.tick, dt));
+    this.follow(this.cart, { active: g.cart.on, x: g.cart.x, y: g.cart.y, walk: 0, dash: 0 }, g.tick, dt);
   }
 
-  private follow(q: Hidden, p: GameView['players'][number], tick: number, dt: number) {
+  private follow(q: Hidden, p: Pick<GameView['players'][number], 'active' | 'x' | 'y' | 'walk' | 'dash'>, tick: number, dt: number) {
     if (!p.active) return void (q.seen = false);
     const fresh = { t: tick, x: p.x / UNIT, y: p.y / UNIT };
     const last = q.past.at(-1);
@@ -119,7 +123,7 @@ const MOVE = [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]];
 /** A mesma conta do motor: dá para andar nessa direção daqui, seguindo reto ou contornando a quina? */
 export function open(g: GameView, who: number, d: number): boolean {
   const p = g.players[who];
-  if (!p?.active || !p.alive || p.dizzy > 0 || (p.mico > 0 && p.micoKind === 1)) return true;
+  if (!p?.active || !p.alive || g.cart.rider === who + 1 || p.dizzy > 0 || (p.mico > 0 && p.micoKind === 1)) return true;
   const [cx, cy] = [Math.floor(p.x / UNIT), Math.floor(p.y / UNIT)];
   const [dx, dy] = MOVE[d];
   const shut = (x: number, y: number) => {
