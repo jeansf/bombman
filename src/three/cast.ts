@@ -244,7 +244,32 @@ export interface Act {
   /** Fase do passo; `null` parado. */
   step: number | null;
   time: number;
+  /** Quanto da passada já entrou, de 0 a 1. */
+  gait?: number;
+  /** Corpo: inclinação para a frente, para o lado na curva, e achatamento (negativo, agachado). */
+  lean?: number;
+  bank?: number;
+  squash?: number;
+  /** Deslizando sem andar: abre os braços. */
+  surf?: number;
 }
+
+/** O jeito de andar de cada um. */
+interface Gait { legs: number; arms: number; sway: number; twist: number; bob: number; lean: number }
+const GAITS: Gait[] = [
+  { legs: 0.95, arms: 0.4, sway: 0.03, twist: 0.3, bob: 1.6, lean: 0.04 },
+  { legs: 0.85, arms: 0.7, sway: 0.05, twist: 0.2, bob: 5.5, lean: -0.08 },
+  { legs: 0.8, arms: 0.65, sway: 0.11, twist: 0.12, bob: 3.2, lean: 0 },
+  { legs: 0.8, arms: 0.6, sway: 0.15, twist: 0.32, bob: 3.6, lean: -0.03 },
+  { legs: 0.9, arms: 1.1, sway: 0.08, twist: 0.2, bob: 6, lean: 0 },
+  { legs: 0.7, arms: 0.35, sway: 0.05, twist: 0.1, bob: 2, lean: 0.13 },
+  { legs: 1, arms: 1.35, sway: 0.09, twist: 0.24, bob: 5.5, lean: 0.06 },
+  { legs: 0.7, arms: 0.85, sway: 0.13, twist: 0.24, bob: 3, lean: 0.02 },
+  { legs: 0.9, arms: 0.95, sway: 0.07, twist: 0.34, bob: 4, lean: -0.05 },
+  { legs: 0.8, arms: 0.9, sway: 0.1, twist: 0.22, bob: 5, lean: 0 },
+];
+const HIP = 20;
+const blend = (a: number, b: number, k: number) => a + (b - a) * k;
 
 export class Star3D {
   readonly root = new THREE.Group();
@@ -333,7 +358,7 @@ export class Star3D {
     if (this.star === 0) m.add('gloss', '#ffffff', ball(1, 8), { at: [0, y, 0], size: 0.1 });
   }
 
-  act({ mood, step, time }: Act) {
+  act({ mood, step, time, gait = step === null ? 0 : 1, lean = 0, bank = 0, squash = 0, surf = 0 }: Act) {
     // Olhos: pisca, e quem procura a saída olha para os lados.
     let look = mood;
     if (mood === 'normal') {
@@ -357,23 +382,36 @@ export class Star3D {
         m.needsUpdate = true;
       }
     }
-    const walk = step === null ? 0 : Math.sin(step);
-    this.legs.forEach((l, i) => (l.rotation.x = (i ? -1 : 1) * walk * 0.75));
-    this.body.position.y = step === null ? Math.sin(time * 2.6 + this.star) * 0.7 : Math.abs(Math.cos(step)) * 4;
-    this.body.rotation.z = step === null ? 0 : walk * 0.05;
-    this.head.rotation.z = mood === 'dizzy' ? Math.sin(time * 9) * 0.14 : step === null ? 0 : -walk * 0.04;
-    this.head.rotation.y = this.star === 8 && mood === 'normal' && step === null ? Math.sin(time * 1.7) * 0.4 : 0;
+    const way = GAITS[this.star];
+    const phase = step ?? 0;
+    const walk = Math.sin(phase) * gait;
+    // Pernas: balançam, e o pé que vem para a frente sai do chão.
+    this.legs.forEach((l, i) => {
+      const s = i ? -1 : 1;
+      l.rotation.x = s * walk * way.legs;
+      l.rotation.z = (i ? 1 : -1) * surf * -0.22;
+      l.position.y = HIP + Math.max(0, -s * Math.cos(phase)) * 4.2 * gait;
+    });
+    // Tronco: sobe entre os passos, torce contra as pernas e gira no quadril, não nos pés.
+    const pitch = lean + way.lean * gait;
+    const roll = walk * way.sway + bank + Math.sin(time * 7) * 0.12 * surf;
+    const breath = Math.sin(time * 2.6 + this.star) * 0.7 * (1 - gait);
+    this.body.rotation.set(pitch, walk * way.twist, roll);
+    this.body.position.set(Math.sin(roll) * HIP, breath + Math.abs(Math.cos(phase)) * way.bob * gait + HIP * (1 - Math.cos(pitch)), -Math.sin(pitch) * HIP);
+    this.body.scale.set(1 - squash * 0.5, 1 + squash, 1 - squash * 0.5);
+    // A cabeça olha para onde vai e chega um pouco depois do corpo.
+    const search = this.star === 8 && mood === 'normal' ? Math.sin(time * 1.7) * 0.4 * (1 - gait) : 0;
+    this.head.rotation.set(-pitch * 0.6 + Math.sin(phase * 2 - 0.9) * 0.05 * gait, search - walk * way.twist * 0.8, (mood === 'dizzy' ? Math.sin(time * 9) * 0.14 : 0) - walk * way.sway * 0.8 - bank * 0.6);
     this.arms.forEach((a, i) => {
       const s = i ? 1 : -1;
-      if (mood === 'win') {
-        a.rotation.set(0, 0, s * (2.75 + Math.sin(time * 9 + i) * 0.16));
-      } else if (this.star === 8 && step === null) {
-        // Cadê todo mundo?
-        a.rotation.set(-0.55, 0, s * (0.95 + Math.sin(time * 1.7) * 0.12));
-      } else {
-        const holds = i === 1 && [1, 5, 9].includes(this.star);
-        a.rotation.set((holds ? -0.5 : 0) + s * walk * 0.8 * (holds ? 0.3 : 1), 0, s * (this.star === 7 ? 0.38 : 0.34));
-      }
+      if (mood === 'win') return void a.rotation.set(0, 0, s * (2.75 + Math.sin(time * 9 + i) * 0.16));
+      const holds = i === 1 && [1, 5, 9].includes(this.star);
+      const hang = this.star === 7 ? 0.38 : 0.34;
+      // Parado, quem perdeu todo mundo abre os braços: cadê?
+      const lost = this.star === 8;
+      const rest = lost ? [-0.55, s * (0.95 + Math.sin(time * 1.7) * 0.12)] : [holds ? -0.5 : 0, s * (hang + Math.sin(time * 2.6 + this.star) * 0.03)];
+      const move = [(holds ? -0.5 : 0) + s * walk * way.arms * (holds ? 0.3 : 1) - pitch * 0.5, s * (hang + 0.08)];
+      a.rotation.set(blend(blend(rest[0], move[0], gait), 0, surf), 0, blend(blend(rest[1], move[1], gait), s * (1.35 + Math.sin(time * 7 + i * 2) * 0.2), surf));
     });
   }
 

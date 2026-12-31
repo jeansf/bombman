@@ -1,3 +1,4 @@
+import { Motion } from './motion.ts';
 import { CELLS, COOLDOWN, COUNTDOWN, EV, H, MAX_PLAYERS, TRAP, UNIT, W, type Event, type GameView } from './engine.ts';
 import { COLORS } from './data.ts';
 import { drawIcon } from './icons.ts';
@@ -201,8 +202,8 @@ export class Renderer {
   private pops: Pop[] = [];
   private shake = 0;
   private flash = 0;
-  private shown = Array.from({ length: MAX_PLAYERS }, () => ({ x: -1, y: -1 }));
-  private steps = [0, 0, 0, 0, 0];
+  private shown = Array.from({ length: MAX_PLAYERS }, () => ({ x: 0, y: 0 }));
+  private motion = new Motion();
   private drops = new Map<number, number>();
   private then = 0;
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -229,7 +230,7 @@ export class Renderer {
     this.bits = [];
     this.pops = [];
     this.drops.clear();
-    this.shown.forEach((s) => (s.x = -1));
+    this.motion.begin();
   }
 
   private stamp(el: HTMLCanvasElement, paint: (c: C) => void) {
@@ -337,7 +338,7 @@ export class Renderer {
     }
   }
 
-  draw(g: GameView, sure: GameView, me: number, names: string[], lag: number) {
+  draw(g: GameView, sure: GameView, me: number, names: string[]) {
     const now = performance.now();
     const t = now / 1000;
     const dt = Math.min(0.05, t - this.then);
@@ -360,7 +361,8 @@ export class Renderer {
 
     // Do fundo para a frente, uma fileira por vez.
     const players = g.players.map((p, i) => ({ p, i, sure: sure.players[i] })).filter(({ p }) => p.active);
-    for (const { p, i } of players) this.glide(i, px(p.x), px(p.y), i === me, lag);
+    this.motion.update(g, now);
+    for (const { i } of players) this.shown[i] = { x: this.motion.tracks[i].x * T, y: this.motion.tracks[i].y * T };
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
@@ -369,7 +371,7 @@ export class Renderer {
       for (const b of g.bombs) if (Math.min(H - 1, Math.max(0, Math.floor(b.y / UNIT))) === y) this.bomb(b, t);
       for (const { p, i, sure: s } of players) {
         const row = Math.min(H - 1, Math.max(0, Math.floor(this.shown[i].y / T)));
-        if (row === y) this.player(g, p, i, s.alive === 1, i === me, t, dt);
+        if (row === y) this.player(g, p, i, s.alive === 1, i === me, t);
       }
     }
     for (const { p, i } of players) if (sure.players[i].alive && !(p.ghost > 0 && i !== me)) this.tag(i, names[i] ?? '', i === me);
@@ -389,15 +391,6 @@ export class Renderer {
     this.c.scale(s, s);
     paint();
     this.c.restore();
-  }
-
-  /** Suaviza a correção quando o palpite sobre os outros estava errado. */
-  private glide(i: number, x: number, y: number, mine: boolean, lag: number) {
-    const s = this.shown[i];
-    if (s.x < 0 || Math.hypot(x - s.x, y - s.y) > T * 1.6) [s.x, s.y] = [x, y];
-    const k = lag === 0 ? 0.75 : mine ? 0.6 : 0.35;
-    s.x += (x - s.x) * k;
-    s.y += (y - s.y) * k;
   }
 
   // ---- chão ----
@@ -651,10 +644,11 @@ export class Renderer {
     });
   }
 
-  private player(g: GameView, p: GameView['players'][number], i: number, alive: boolean, mine: boolean, t: number, dt: number) {
+  private player(g: GameView, p: GameView['players'][number], i: number, alive: boolean, mine: boolean, t: number) {
     const c = this.c;
     const s = this.shown[i];
-    this.steps[i] += dt * (9 + p.speed * 1.4 + (p.coffee ? 5 : 0));
+    const go = this.motion.tracks[i];
+    const step = go.gait > 0.15 ? go.step : null;
     const gone = g.players[i].gone;
     const at = { x: s.x, y: s.y + 20 };
     if (!alive) {
@@ -665,7 +659,7 @@ export class Renderer {
         c.globalAlpha = 1;
       } else if (g.players[i].gone >= 60 && (s.x < T || s.y < T || s.x > (W - 1) * T || s.y > (H - 1) * T)) {
         c.globalAlpha = 0.85;
-        this.at(at, 0.4, () => drawStar(c, p.star, { dir: p.dir, step: p.walk ? this.steps[i] : null, time: t }));
+        this.at(at, 0.4, () => drawStar(c, p.star, { dir: p.dir, step, time: t }));
         c.globalAlpha = 1;
         if (p.cooldown === 0) disc(c, at.x + 17, at.y - 26, 7, '#e5382a', 2.4);
       }
@@ -687,8 +681,7 @@ export class Renderer {
     const hop = mood === 'win' ? Math.abs(Math.sin(t * 8)) * 14 : 0;
     this.at({ x: at.x, y: at.y - hop }, 0.62, () => {
       if (spin) c.rotate(Math.sin(t * 24) * 0.35);
-      const walking = p.walk || p.dash > 0;
-      drawStar(c, p.star, { dir: mood === 'win' ? 3 : p.dir, step: walking ? this.steps[i] : null, time: t, mood });
+      drawStar(c, p.star, { dir: mood === 'win' ? 3 : p.dir, step, time: t, mood });
       if (p.shield) {
         c.beginPath();
         c.ellipse(0, -56, 54, 72, 0, 0, 7);

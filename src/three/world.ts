@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { COLORS } from '../data.ts';
 import { CELLS, EV, H, MAX_PLAYERS, TRAP, UNIT, W, type Event, type GameView } from '../engine.ts';
 import { drawIcon } from '../icons.ts';
+import { Motion } from '../motion.ts';
 import { callout, headline, poster } from '../render.ts';
 import { INK } from '../stars.ts';
 import { castLights, Star3D, type Act } from './cast.ts';
@@ -15,6 +16,16 @@ const SIZE = 0.0113;
 /** O boneco se inclina para trás, para o rosto aparecer a quem olha de cima. */
 const LEAN = -0.5;
 const at = (v: number) => v / UNIT;
+/** Mola: chega, passa um pouco e volta. É o que dá peso ao arranque e à freada. */
+interface Spring { v: number; s: number }
+const pull = (o: Spring, goal: number, k: number, damp: number, dt: number) => {
+  for (let left = dt; left > 0; left -= 0.012) {
+    const h = Math.min(left, 0.012);
+    o.s += ((goal - o.v) * k - o.s * damp) * h;
+    o.v += o.s * h;
+  }
+  return o.v;
+};
 const TURN = [0, Math.PI, Math.PI / 2, 0, -Math.PI / 2];
 
 /** Cortina de veludo: pregas, laço e franja dourada. De x = 0 (fora) a 1 (dentro), de y = 0 a -1. */
@@ -101,7 +112,8 @@ export class World {
     c.arc(128, 128, 92, 0, 7);
     c.stroke();
   }), false);
-  private players: ({ body: Star3D; x: number; z: number; turn: number; step: number; tall: number } | null)[] = Array(MAX_PLAYERS).fill(null);
+  private players: ({ body: Star3D; x: number; z: number; turn: number; tall: number; lean: Spring; bank: Spring; squash: Spring; surf: number } | null)[] = Array(MAX_PLAYERS).fill(null);
+  private motion = new Motion();
   private drops = new Map<number, number>();
   private shake = 0;
   private flash = 0;
@@ -433,6 +445,7 @@ export class World {
     this.effects.clear();
     this.drops.clear();
     this.pops = [];
+    this.motion.begin();
     this.players.forEach((p) => p?.body.dispose());
     this.players = Array(MAX_PLAYERS).fill(null);
   }
@@ -544,6 +557,10 @@ export class World {
       const words = callout(event, names);
       if (words) this.pops.push({ x, z, text: words[0], color: words[1], at: now });
       const tint = [new THREE.Color(COLORS[b] ?? '#fff'), new THREE.Color('#fff')];
+      const who = this.players[b];
+      if (who && kind === EV.bomb) who.squash.s -= 3.4;
+      if (who && kind === EV.kick) who.lean.s -= 5;
+      if (who && kind === EV.item) who.squash.s += 3;
       if (kind === EV.boom) {
         this.effects.boom(x, z, c);
         this.shake = Math.min(0.2, this.shake + 0.08);
@@ -565,7 +582,7 @@ export class World {
     }
   }
 
-  draw(g: GameView, sure: GameView, me: number, names: string[], lag: number, rect: Rect, signs: CanvasRenderingContext2D) {
+  draw(g: GameView, sure: GameView, me: number, names: string[], rect: Rect, signs: CanvasRenderingContext2D) {
     const now = performance.now();
     const t = now / 1000;
     const wait = t - this.then;
@@ -591,7 +608,8 @@ export class World {
         m.rotation.set(t * 11, t * 5, 0);
       }
     }
-    for (let i = 0; i < MAX_PLAYERS; i++) this.drawPlayer(g, i, sure.players[i].alive === 1, i === me, t, dt, lag);
+    this.motion.update(g, now);
+    for (let i = 0; i < MAX_PLAYERS; i++) this.drawPlayer(g, i, sure.players[i].alive === 1, i === me, t, dt);
     this.glows.end();
     this.rings.end();
     this.bubble.visible = g.timeStop > 0;
@@ -773,7 +791,7 @@ export class World {
 
   // ---- astros ----
 
-  private drawPlayer(g: GameView, i: number, alive: boolean, mine: boolean, t: number, dt: number, lag: number) {
+  private drawPlayer(g: GameView, i: number, alive: boolean, mine: boolean, t: number, dt: number) {
     const p = g.players[i];
     const shield = this.shields[i];
     shield.visible = false;
@@ -782,24 +800,30 @@ export class World {
       if (q) q.body.root.visible = false;
       return;
     }
-    const [x, z] = [at(p.x) - 8.5, at(p.y) - 6.5];
+    const go = this.motion.tracks[i];
+    const [x, z] = [go.x - 8.5, go.y - 6.5];
     if (!q || q.body.star !== p.star) {
       q?.body.dispose();
       const body = new Star3D(p.star);
       this.board.add(body.root);
-      q = this.players[i] = { body, x, z, turn: 0, step: 0, tall: 0 };
+      q = this.players[i] = { body, x, z, turn: 0, tall: 0, lean: { v: 0, s: 0 }, bank: { v: 0, s: 0 }, squash: { v: 0, s: 0 }, surf: 0 };
     }
-    // Suaviza a correção quando o palpite sobre os outros estava errado.
-    if (Math.hypot(x - q.x, z - q.z) > 1.6) [q.x, q.z] = [x, z];
-    const k = 1 - Math.exp(-dt * (lag === 0 ? 80 : mine ? 55 : 24));
-    q.x += (x - q.x) * k;
-    q.z += (z - q.z) * k;
+    [q.x, q.z] = [x, z];
     const moving = p.walk > 0 || p.dash > 0;
-    q.step = moving ? q.step + dt * (10 + p.speed * 1.5 + (p.coffee ? 6 : 0)) : 0;
     const mood = !alive ? (p.gone < 60 ? 'burnt' : 'normal') : g.phase === 2 && g.winner === i ? 'win' : p.dizzy > 0 || p.stun > 0 ? 'dizzy' : 'normal';
     const want = mood === 'win' || mood === 'burnt' ? 0 : TURN[p.dir];
     const spin = ((want - q.turn + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    q.turn += spin * Math.min(1, dt * 18);
+    const turned = spin * (1 - Math.exp(-dt * 20));
+    q.turn += turned;
+    // Peso: inclina ao correr, passa do ponto ao frear, deita na curva e se apoia na parede.
+    const hurry = Math.min(1, go.pace / 6);
+    pull(q.lean, p.dash > 0 ? 0.42 : go.push ? 0.3 : go.gait * (0.05 + 0.15 * hurry), 260, 17, dt);
+    pull(q.bank, dt > 0 && Math.abs(spin) < 2.4 ? Math.max(-0.26, Math.min(0.26, (-turned / dt) * 0.022)) * go.gait : 0, 200, 20, dt);
+    pull(q.squash, 0, 320, 19, dt);
+    q.squash.v = Math.max(-0.3, Math.min(0.25, q.squash.v));
+    const slides = p.walk === 0 && p.dash === 0 && p.stun === 0 && go.pace > 1 && go.gait < 0.3 && alive;
+    q.surf += ((slides ? 1 : 0) - q.surf) * (1 - Math.exp(-dt * (slides ? 7 : 12)));
+    if (go.plant && alive && go.pace > 2.2 && (p.ghost === 0 || mine)) this.effects.dust(x, z + 0.1, go.vx, go.vy);
     const { root } = q.body;
     root.visible = true;
     root.rotation.set(LEAN, 0, 0);
@@ -847,7 +871,7 @@ export class World {
     root.position.set(q.x, y, q.z + 0.12);
     root.scale.setScalar(size);
     q.body.fade(alpha);
-    q.body.act({ mood, step: moving ? q.step : null, time: t + i });
+    q.body.act({ mood, step: go.step, time: t + i, gait: mood === 'win' ? 0 : go.gait, lean: q.lean.v, bank: q.bank.v, squash: q.squash.v, surf: q.surf });
   }
 
   // ---- letreiros ----

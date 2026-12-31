@@ -79,8 +79,29 @@ try {
   assert.equal(await solo.locator('.seat').count(), 5);
   await solo.click('text=Começar o show');
   await solo.waitForFunction(() => (window as unknown as Win).pavio.view()?.sure.phase === 1, null, { timeout: 15_000 });
-  await solo.context().close();
   ok('treino com quatro robôs');
+  // Duas direções seguradas, a mais nova contra a parede: segue pela outra em vez de parar.
+  const slide = await solo.evaluate(async () => {
+    const w = window as unknown as Win;
+    const me = () => { const v = w.pavio.view()!.sure; return { ...v.players[w.pavio.room().me], tiles: v.tiles }; };
+    const p = me();
+    const cell = Math.floor(p.y / 256) * 17 + Math.floor(p.x / 256);
+    const ways: [string, number][] = [['ArrowUp', -17], ['ArrowRight', 1], ['ArrowDown', 17], ['ArrowLeft', -1]];
+    const free = ways.findIndex(([, d]) => p.tiles[cell + d] === 0);
+    const wall = ways.findIndex(([, d], i) => i % 2 !== free % 2 && p.tiles[cell + d] !== 0);
+    if (free < 0 || wall < 0) return -1;
+    const key = (type: string, i: number) => document.body.dispatchEvent(new KeyboardEvent(type, { code: ways[i][0], bubbles: true, cancelable: true }));
+    key('keydown', free);
+    key('keydown', wall);
+    await new Promise((r) => setTimeout(r, 200));
+    key('keyup', free);
+    key('keyup', wall);
+    const q = me();
+    return Math.abs(q.x - p.x) + Math.abs(q.y - p.y);
+  });
+  assert.ok(slide > 60, `andou ${slide} com a parede na direção mais nova`);
+  await solo.context().close();
+  ok('segue até a esquina com duas direções seguradas');
 
   const ana = await person();
   await photo(ana, 'entrada');

@@ -7,6 +7,7 @@ import { iconUrl } from './icons.ts';
 import { Input } from './input.ts';
 import { clock, Match } from './match.ts';
 import { Guest, Host, Solo, type Hooks, type Session } from './net.ts';
+import { open as canGo } from './motion.ts';
 import { charge, Renderer } from './render.ts';
 import type { Options, ServerMsg } from './room.ts';
 import { click, playEvents, setVolume, startMusic, stopMusic, tempo, volume, wake } from './sound.ts';
@@ -76,6 +77,8 @@ let notice: string | null = null;
 let myStar = Number(localStorage.getItem('astro') ?? Math.floor(Math.random() * STARS.length)) % STARS.length || 0;
 let myName = localStorage.getItem('nome') ?? '';
 const input = new Input();
+let seen: GameView | null = null;
+input.open = (dir) => !seen || !room || canGo(seen, room.me, dir);
 let hud: Hud | null = null;
 
 const hooks: Hooks = {
@@ -101,6 +104,7 @@ const hooks: Hooks = {
         if (!match) match = new Match(session, room.me, input.read);
         match.onEvents = heard;
         match.begin(m.config, m.state);
+        seen = null;
         playing = { map: m.config.map, round: m.round };
         game();
         renderer?.begin();
@@ -479,11 +483,11 @@ function frame(now: number) {
   if (tick % 60 === 1) fit();
   const { now: g, sure } = match.view();
   const names = room.seats.map((s) => s.name);
-  const lag = session?.host ? 0 : 1;
+  seen = g;
   if (world) {
     const { x, y, width: w, height } = hud.stage.getBoundingClientRect();
-    world.draw(g, sure, room.me, names, lag, { x, y, w, h: height }, hud.board.getContext('2d')!);
-  } else renderer?.draw(g, sure, room.me, names, lag);
+    world.draw(g, sure, room.me, names, { x, y, w, h: height }, hud.board.getContext('2d')!);
+  } else renderer?.draw(g, sure, room.me, names);
   if (tick % 5 === 0) hud.update(g, sure, room.me);
 }
 

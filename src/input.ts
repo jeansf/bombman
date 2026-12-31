@@ -10,14 +10,27 @@ const BUTTON: Record<string, number> = {
   KeyQ: KEY.detonate, KeyL: KEY.detonate,
 };
 
+/** Do gesto às direções que ele pede: a principal e, na diagonal, também a outra. */
+function compass(x: number, y: number, before: number): number[] {
+  const [ax, ay] = [Math.abs(x), Math.abs(y)];
+  // Quem já ia de lado continua de lado até o gesto mudar de verdade: a mão treme.
+  const flat = before === 2 || before === 4 ? ax * 1.35 > ay : before ? ax > ay * 1.35 : ax > ay;
+  const [h, v] = [x > 0 ? 2 : 4, y > 0 ? 3 : 1];
+  const both = Math.min(ax, ay) > Math.max(ax, ay) * 0.5;
+  return flat ? (both ? [h, v] : [h]) : both ? [v, h] : [v];
+}
+
 export class Input {
   active = false;
+  /** Dá para andar nessa direção agora? Quem sabe é a partida. */
+  open: (dir: number) => boolean = () => true;
   /** Direções seguradas; vale a mais nova. */
   private held: string[] = [];
   private buttons = new Set<string>();
   /** Apertos rápidos demais para o passo do jogo não podem se perder. */
   private taps = 0;
-  private touchDir = 0;
+  private touch: number[] = [];
+  private stickDir = 0;
   private touchButtons = 0;
 
   constructor() {
@@ -42,12 +55,13 @@ export class Input {
   clear() {
     this.held = [];
     this.buttons.clear();
-    this.taps = this.touchDir = this.touchButtons = 0;
+    this.touch = [];
+    this.taps = this.touchButtons = 0;
   }
 
   read = (): number => {
     if (!this.active) return 0;
-    let dir = this.touchDir || (this.held.length ? DIR[this.held.at(-1)!] : 0);
+    let want = this.touch.length ? this.touch : this.held.map((c) => DIR[c]).reverse();
     let bits = this.taps | this.touchButtons;
     this.taps = 0;
     for (const b of this.buttons) bits |= BUTTON[b];
@@ -55,15 +69,17 @@ export class Input {
     if (pad) {
       const [x = 0, y = 0] = pad.axes;
       const on = (i: number) => pad.buttons[i]?.pressed;
-      if (Math.max(Math.abs(x), Math.abs(y)) > 0.45) dir = Math.abs(x) > Math.abs(y) ? (x > 0 ? 2 : 4) : y > 0 ? 3 : 1;
-      if (on(12)) dir = 1;
-      if (on(15)) dir = 2;
-      if (on(13)) dir = 3;
-      if (on(14)) dir = 4;
+      if (Math.hypot(x, y) > 0.45) want = compass(x, y, this.stickDir);
+      this.stickDir = want[0] ?? 0;
+      const cross = [[12, 1], [15, 2], [13, 3], [14, 4]].filter(([b]) => on(b)).map(([, d]) => d);
+      if (cross.length) want = cross;
       if (on(0)) bits |= KEY.bomb;
       if (on(1) || on(5)) bits |= KEY.show;
       if (on(2) || on(4)) bits |= KEY.detonate;
     }
+    // Vale a direção mais nova; se ela dá numa parede, segue pela outra até a esquina aparecer.
+    const [first = 0, ...rest] = want;
+    const dir = !first || this.open(first) ? first : (rest.find((d) => d % 2 !== first % 2 && this.open(d)) ?? first);
     return dir | bits;
   };
 
@@ -76,7 +92,7 @@ export class Input {
     const move = (e: PointerEvent) => {
       const [dx, dy] = [e.clientX - origin.x, e.clientY - origin.y];
       const far = Math.hypot(dx, dy);
-      this.touchDir = far < 12 ? 0 : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 4) : dy > 0 ? 3 : 1;
+      this.touch = far < 10 ? [] : compass(dx, dy, this.touch[0] ?? 0);
       const k = Math.min(1, 38 / (far || 1));
       knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
       // O centro acompanha o dedo que foi longe, para a volta ser rápida.
@@ -96,7 +112,7 @@ export class Input {
     const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       id = -1;
-      this.touchDir = 0;
+      this.touch = [];
       knob.style.transform = '';
       base.classList.remove('on');
       base.style.left = base.style.top = '';

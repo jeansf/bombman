@@ -54,6 +54,7 @@ No `e2e`, `CHROME=caminho` escolhe o navegador, `REAL=1` usa o serviço público
 | Sala: lugares, rodadas, comandos de todos | `src/room.ts` |
 | Ligação entre os navegadores | `src/net.ts` |
 | Partida nesta tela, com predição | `src/match.ts` |
+| Movimento na tela: posição entre os passos, passada, esquinas | `src/motion.ts` |
 | Palco em 3D: câmera, luz, partida | `src/three/world.ts` |
 | Astros em 3D | `src/three/cast.ts` |
 | Blocos, caixas, chão e cortina de cada palco | `src/three/props.ts` |

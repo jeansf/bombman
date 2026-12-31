@@ -233,6 +233,11 @@ export class Effects {
     if (this.calm || Math.random() > 0.55) return;
     this.sparks.add(x, y, z, [(Math.random() - 0.5) * 1.6, 0.8 + Math.random() * 1.4, (Math.random() - 0.5) * 1.6], EMBER[Math.floor(Math.random() * 2)], 0.07 + Math.random() * 0.05, 0.25 + Math.random() * 0.2, { pull: 4 });
   }
+  /** Poeira do pé que bate no chão, para trás de quem corre. */
+  dust(x: number, z: number, vx: number, vz: number) {
+    if (this.calm) return;
+    for (let i = 0; i < 2; i++) this.smoke.add(x + (Math.random() - 0.5) * 0.2, 0.08, z + (Math.random() - 0.5) * 0.12, [-vx * 0.12 + (Math.random() - 0.5) * 0.5, 0.35 + Math.random() * 0.3, -vz * 0.12 + (Math.random() - 0.5) * 0.4], SMOKE[0], 0.16, 0.32 + Math.random() * 0.16, { grow: 0.2, drag: 3 });
+  }
   shatter(x: number, z: number, colors: string[]) {
     for (let i = 0; i < (this.calm ? 4 : 13); i++) this.chips.add(x + (Math.random() - 0.5) * 0.6, 0.2 + Math.random() * 0.5, z + (Math.random() - 0.5) * 0.6, colors[i % colors.length], 2.6, false);
   }
